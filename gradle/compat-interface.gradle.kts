@@ -17,6 +17,13 @@ extensions.configure<org.gradle.api.publish.PublishingExtension> {
     publications.create<MavenPublication>("minecraftDevelopment") {
         artifactId = "minecraft-host"
         artifact(developmentJar)
+        pom.licenses {
+            license {
+                name.set("MIT License")
+                url.set("https://opensource.org/licenses/MIT")
+                distribution.set("repo")
+            }
+        }
     }
     repositories.maven {
         name = "CompatWorkspace"
