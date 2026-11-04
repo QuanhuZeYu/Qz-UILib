@@ -256,6 +256,7 @@ jobs:
           pattern: release-*
           path: dist
           merge-multiple: true
+      # 发布正文使用静态 changelog，按条目记录更新与升级说明；构建证据留在 Actions。
       - name: 组装发布正文
         env:
           PRERELEASE: ${{ needs.validate.outputs.prerelease }}
