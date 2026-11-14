@@ -14,6 +14,6 @@
 - 先查实时 Git 与相关实现，保护用户和协作者改动；只提交本任务文件。
 - 优先复用 UILib 自有能力，按 spec 的职责组织实现；局部注释解释实现原因并指向 spec，不复制另一套红线。
 - 测试按 spec 的真实场景评价，不以测试现状反向定义需求。生产代码改动运行完整 build；仅文档或注释变更检查差异与引用，明确未验证的运行行为。
-- 公共接口或兼容承诺变化须有明确设计与授权；当前任务授权持续有效，不重复确认。push、tag、release、实机 runClient/runServer 由用户明确授权。
+- 公共接口或兼容承诺变化须有明确设计与授权；当前任务授权持续有效，不重复确认。主动使用 agent SDK 验证受影响的 Minecraft 宿主组合；本地测试部署、测试用 runClient/runServer 及 SDK 自主调整继承工作站长期授权。push、tag、release 由用户明确授权。
 
 只维护 `specs/` 中的正式规格，不创建 docs、接入指南或与实现并行维护的说明文档。实现意图、不变量与失败语义写在相关源码旁；用法通过接口与可运行示例表达；临时计划、任务笔记和验证记录统一放在忽略的 `.superpowers/`，不定义项目行为。构建与验证命令以 [根构建](<build.gradle.kts>) 和各版本 [Forge 1.12](<platforms/forge112/build.gradle>)、[Forge 1.16](<platforms/forge116/build.gradle>)、[NeoForge 26.3](<platforms/neoforge263/build.gradle>) 为准。各工程使用自己的 wrapper；跨仓依赖通过 `-PuilibRepository` 与 `-PuilibVersion` 显式选择 Maven 产物。
