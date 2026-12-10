@@ -1,12 +1,20 @@
 // 适用于各独立 wrapper；Gradle 5.6.4 也直接解析标准 Maven 元数据。
-def selectedVersion = findProperty('uilibVersion') ?: '5.0.0-beta1'
-def selectedGroup = findProperty('uilibGroup') ?: (selectedVersion.toString().startsWith('4.') ? 'club.heiqi.uilib' : 'asia.quanhuzeyu.uilib')
+def dependencyVersion = findProperty('uilibDependencyVersion')?.toString() ?: findProperty('uilibVersion')?.toString() ?: '5.0.0-beta5'
+def coreVersion = findProperty('uilibCoreVersion')?.toString() ?: dependencyVersion
+def platformVersion = findProperty('uilibPlatformVersion')?.toString() ?: dependencyVersion
+def dependencyGroup = { String version -> version.tokenize('.')[0].toInteger() >= 5 ? 'asia.quanhuzeyu.uilib' : 'club.heiqi.uilib' }
+def commonGroup = findProperty('uilibGroup')?.toString()
+def coreGroup = findProperty('uilibCoreGroup')?.toString() ?: commonGroup ?: dependencyGroup(coreVersion)
+def platformGroup = findProperty('uilibPlatformGroup')?.toString() ?: commonGroup ?: dependencyGroup(platformVersion)
 def selectedRepository = findProperty('uilibRepository')
 if (selectedRepository) repositories.maven {
     name = 'UILib'
     // Gradle5.6的Project.uri(String)会按旧编码再次解码file URI；URI对象保留标准UTF8转义。
     url = selectedRepository.toString().startsWith('file:') ? new java.net.URI(selectedRepository.toString()) : uri(selectedRepository)
-    content { includeGroup selectedGroup }
+    content {
+        includeGroup coreGroup
+        includeGroup platformGroup
+    }
 }
 ext.uilibArtifacts = [:]
 def modules = [core: 'core', 'font-adapter': 'font-adapter', 'gl-renderer': 'gl-renderer',
@@ -18,6 +26,9 @@ modules.each { name, module ->
         transitive = false
     }
     def classifier = module in ['gallery', 'core-verification'] ? '' : (project.uilibJavaTarget == 8 ? ':java8' : '')
+    def coreModule = module in ['core', 'gallery', 'core-verification']
+    def selectedVersion = coreModule ? coreVersion : platformVersion
+    def selectedGroup = coreModule ? coreGroup : platformGroup
     dependencies.add(configuration.name, selectedGroup + ':' + module + ':' + selectedVersion + classifier)
     uilibArtifacts[name] = configuration
 }

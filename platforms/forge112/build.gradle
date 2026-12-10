@@ -11,8 +11,9 @@ apply plugin: 'java'
 sourceCompatibility = targetCompatibility = '1.8'
 minecraft { mappings channel: 'snapshot', version: '20171003-1.12' }
 dependencies { minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2864' }
-version = findProperty('uilibVersion') ?: '5.0.0-beta1'
-group = findProperty('uilibGroup') ?: (version.toString().startsWith('4.') ? 'club.heiqi.uilib' : 'asia.quanhuzeyu.uilib')
+ext.gitVersionRoot = file('../..')
+apply from: '../../gradle/git-version.gradle'
+group = findProperty('uilibGroup') ?: (version.toString().tokenize('.')[0].toInteger() >= 5 ? 'asia.quanhuzeyu.uilib' : 'club.heiqi.uilib')
 
 repositories {
     maven { url = uri('.gradle/maven') }

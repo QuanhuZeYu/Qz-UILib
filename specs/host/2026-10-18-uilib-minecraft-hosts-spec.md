@@ -56,4 +56,6 @@ Forge 1.7.10 的 Minecraft 层提供 `MinecraftInventory`：调用方声明带�
 
 原版文字入口可消费扩展提供的 `textMapping()` 不可变码点映射快照，缺席时恒等。转换在共同 `MinecraftFormat` 入口消费 § 格式后执行，每个原码点转换为一个 Unicode 标量；保留原始文本及完整 UTF16/byte 来源范围，裁剪与换行返回原源切片。测量、单字符宽度和绘制使用同一映射；解析、布局及阴影缓存包含映射快照身份。映射事实改变时扩展发布不同稳定实例，配置读取只发生在启动或显式资源重载，不能每字符访问文件。具体字符表与开关归独立兼容仓，不进入 Core 或通用字体匹配。
 
-独立扩展单向消费 `asia.quanhuzeyu.uilib:minecraft-host:<宿主版本>:development-java8` 正式 Maven 开发接口；该 Jar 只包含本仓编译输出，不携带邻仓源码或复制平台算法。宿主提供中性光栅捕获及quad索引复用入口。`fontGeneration()` 返回已发布 FontTextService 排版代际，同来源候选调整与资源重新发布均使外部布局缓存失效，不能以来源资源 revision 替代。`uilibDependencyVersion` 可明确选择上游 Maven 组合；未提供时沿用宿主版本，安装清单逐项记录实际坐标与 SHA256。
+独立扩展单向消费 `asia.quanhuzeyu.uilib:minecraft-host:<宿主版本>:development-java8` 正式 Maven 开发接口；该 Jar 只包含本仓编译输出，不携带邻仓源码或复制平台算法。宿主提供中性光栅捕获及quad索引复用入口。`fontGeneration()` 返回已发布 FontTextService 排版代际，同来源候选调整与资源重新发布均使外部布局缓存失效，不能以来源资源 revision 替代。
+
+各仓自身版本由本仓 Git 推导，正式发布校验干净工作区上的精确 annotated 数字版本标签。宿主以 `uilibCoreVersion`、`uilibPlatformVersion` 独立选择上游，Compat 另以 `uilibHostVersion` 选择宿主接口；旧 `uilibDependencyVersion`、`uilibVersion` 依次作为共同依赖 fallback，默认 `5.0.0-beta5`。自身与上游版本分别记录，安装清单逐项冻结实际坐标与 SHA256。

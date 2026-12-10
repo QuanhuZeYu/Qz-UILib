@@ -13,8 +13,24 @@ on:
         description: 输入 PUBLISH <tag> 确认发布
         required: true
         type: string
+      uilibCoreVersion:
+        description: Core Maven 依赖版本；留空使用共同依赖 fallback
+        required: false
+        type: string
+      uilibPlatformVersion:
+        description: Platform Maven 依赖版本；留空使用共同依赖 fallback
+        required: false
+        type: string
+      uilibCoreGroup:
+        description: Core Maven group；留空按 Core 版本推导
+        required: false
+        type: string
+      uilibPlatformGroup:
+        description: Platform Maven group；留空按 Platform 版本推导
+        required: false
+        type: string
       uilibGroup:
-        description: UILib Maven group
+        description: 共同 Maven group fallback
         required: false
         type: string
       coreRepository:
@@ -46,6 +62,10 @@ jobs:
     outputs:
       prerelease: ${{ steps.check.outputs.prerelease }}
       group: ${{ steps.check.outputs.group }}
+      coreGroup: ${{ steps.check.outputs.coreGroup }}
+      platformGroup: ${{ steps.check.outputs.platformGroup }}
+      coreVersion: ${{ steps.check.outputs.coreVersion }}
+      platformVersion: ${{ steps.check.outputs.platformVersion }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,6 +77,10 @@ jobs:
         env:
           CONFIRM: ${{ inputs.confirm }}
           OVERRIDE_GROUP: ${{ inputs.uilibGroup }}
+          OVERRIDE_CORE_GROUP: ${{ inputs.uilibCoreGroup }}
+          OVERRIDE_PLATFORM_GROUP: ${{ inputs.uilibPlatformGroup }}
+          OVERRIDE_CORE_VERSION: ${{ inputs.uilibCoreVersion }}
+          OVERRIDE_PLATFORM_VERSION: ${{ inputs.uilibPlatformVersion }}
         run: |
           set -euo pipefail
           node .github/scripts/release-inputs.cjs release
@@ -69,29 +93,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: 下载同 tag Core 与 Platform Maven ZIP
+      - name: 下载各自版本的 Core 与 Platform Maven ZIP
         env:
           UILIB_GROUP: ${{ needs.validate.outputs.group }}
+          CORE_GROUP: ${{ needs.validate.outputs.coreGroup }}
+          PLATFORM_GROUP: ${{ needs.validate.outputs.platformGroup }}
+          CORE_VERSION: ${{ needs.validate.outputs.coreVersion }}
+          PLATFORM_VERSION: ${{ needs.validate.outputs.platformVersion }}
           CORE_REPOSITORY: ${{ inputs.coreRepository }}
           PLATFORM_REPOSITORY: ${{ inputs.platformRepository }}
         run: |
           set -euo pipefail
           core_repo="${CORE_REPOSITORY:-QuanhuZeYu/Qz-UILib-Core}"
           platform_repo="${PLATFORM_REPOSITORY:-QuanhuZeYu/Qz-UILib-Platform}"
-          group_path="$(printf '%s' "$UILIB_GROUP" | tr '.' '/')"
+          core_group_path="$(printf '%s' "$CORE_GROUP" | tr '.' '/')"
+          platform_group_path="$(printf '%s' "$PLATFORM_GROUP" | tr '.' '/')"
           mkdir -p uilib-maven
           fetch() {
-            curl -fsSL --retry 3 -o "$3" "https://github.com/$1/releases/download/${RELEASE_TAG}/$2"
+            curl -fsSL --retry 3 -o "$4" "https://github.com/$1/releases/download/$2/$3"
           }
-          fetch "$core_repo" "qz-uilib-core-${RELEASE_TAG}-maven.zip" core.zip \
-            || { echo "缺少 $core_repo 的 ${RELEASE_TAG} Maven ZIP；发布顺序必须为 Core → Platform → Minecraft" >&2; exit 1; }
-          fetch "$platform_repo" "qz-uilib-platform-${RELEASE_TAG}-maven.zip" platform.zip \
-            || { echo "缺少 $platform_repo 的 ${RELEASE_TAG} Maven ZIP；请先完成 Platform 发布" >&2; exit 1; }
+          fetch "$core_repo" "$CORE_VERSION" "qz-uilib-core-${CORE_VERSION}-maven.zip" core.zip \
+            || { echo "缺少 $core_repo 的 ${CORE_VERSION} Maven ZIP" >&2; exit 1; }
+          fetch "$platform_repo" "$PLATFORM_VERSION" "qz-uilib-platform-${PLATFORM_VERSION}-maven.zip" platform.zip \
+            || { echo "缺少 $platform_repo 的 ${PLATFORM_VERSION} Maven ZIP" >&2; exit 1; }
           unzip -q core.zip -d uilib-maven
           unzip -q platform.zip -d uilib-maven
-          test -f "uilib-maven/${group_path}/core/${RELEASE_TAG}/core-${RELEASE_TAG}-java8.jar" \
+          test -f "uilib-maven/${core_group_path}/core/${CORE_VERSION}/core-${CORE_VERSION}-java8.jar" \
             || { echo "Core ZIP 根不是标准 Maven group 路径" >&2; exit 1; }
-          test -f "uilib-maven/${group_path}/font-adapter/${RELEASE_TAG}/font-adapter-${RELEASE_TAG}-java8.jar" \
+          test -f "uilib-maven/${platform_group_path}/font-adapter/${PLATFORM_VERSION}/font-adapter-${PLATFORM_VERSION}-java8.jar" \
             || { echo "Platform ZIP 缺少 Java8 字体适配产物" >&2; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
@@ -130,6 +159,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
           persist-credentials: false
       - name: 记录实际构建的 tag commit
         id: revision
@@ -163,12 +193,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: uilib-maven
-          path: uilib-maven
+          path: build/ci/maven
       - name: 从 tag 使用本工程 wrapper 构建
         working-directory: ${{ matrix.directory }}
         shell: bash
         env:
           UILIB_GROUP: ${{ needs.validate.outputs.group }}
+          CORE_GROUP: ${{ needs.validate.outputs.coreGroup }}
+          PLATFORM_GROUP: ${{ needs.validate.outputs.platformGroup }}
+          CORE_VERSION: ${{ needs.validate.outputs.coreVersion }}
+          PLATFORM_VERSION: ${{ needs.validate.outputs.platformVersion }}
           GRADLE_TASKS: ${{ matrix.tasks }}
           UILIB_JDK8: ${{ env.JAVA_HOME_8_X64 }}
           # GTNH Nexus 读取缓慢时，legacy 构建使用有限的连接和读取等待。
@@ -177,29 +211,43 @@ jobs:
           set -euo pipefail
           # Java8 原生参数按 UTF-8 解码；Forge 根地址要求可接受的 User-Agent。
           export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS--Dsun.jnu.encoding=UTF-8 -Dhttp.agent=Mozilla/5.0}"
-          UILIB_REPOSITORY="file:///$(cygpath -m "$GITHUB_WORKSPACE/uilib-maven")"
-          bash ./gradlew $GRADLE_TASKS "-PuilibVersion=$RELEASE_TAG" "-PuilibGroup=$UILIB_GROUP" "-PuilibRepository=$UILIB_REPOSITORY" \
+          UILIB_REPOSITORY="file:///$(cygpath -m "$GITHUB_WORKSPACE/build/ci/maven")"
+          group_args=()
+          if [[ -n "$UILIB_GROUP" ]]; then
+            group_args+=("-PuilibGroup=$UILIB_GROUP")
+          fi
+          bash ./gradlew verifyReleaseVersion versionInfo $GRADLE_TASKS "-PreleaseTag=$RELEASE_TAG" \
+            "-PuilibCoreVersion=$CORE_VERSION" "-PuilibPlatformVersion=$PLATFORM_VERSION" \
+            "-PuilibCoreGroup=$CORE_GROUP" "-PuilibPlatformGroup=$PLATFORM_GROUP" "${group_args[@]}" \
+            "-PuilibRepository=$UILIB_REPOSITORY" \
             "-PuilibPublicationRepository=file:///$(cygpath -m "$GITHUB_WORKSPACE/build/minecraft-maven")"
       - name: 检查发行资产与安装清单
         working-directory: ${{ matrix.directory }}
         shell: bash
         env:
-          UILIB_VERSION: ${{ inputs.tag }}
+          HOST_VERSION: ${{ inputs.tag }}
+          CORE_VERSION: ${{ needs.validate.outputs.coreVersion }}
+          PLATFORM_VERSION: ${{ needs.validate.outputs.platformVersion }}
           UILIB_GROUP: ${{ needs.validate.outputs.group }}
+          CORE_GROUP: ${{ needs.validate.outputs.coreGroup }}
+          PLATFORM_GROUP: ${{ needs.validate.outputs.platformGroup }}
           RELEASE_HOST: ${{ matrix.host }}
         run: |
           set -euo pipefail
-          test -s "build/release/qz-uilib-minecraft-${UILIB_VERSION}-${RELEASE_HOST}.zip"
-          test -s "build/release/qz-uilib-minecraft-${UILIB_VERSION}-${RELEASE_HOST}-assets.txt"
+          test -s "build/release/qz-uilib-minecraft-${HOST_VERSION}-${RELEASE_HOST}.zip"
+          test -s "build/release/qz-uilib-minecraft-${HOST_VERSION}-${RELEASE_HOST}-assets.txt"
           node <<'NODE'
           const fs = require('node:fs');
           const crypto = require('node:crypto');
           const manifest = JSON.parse(fs.readFileSync('build/install-manifest.json', 'utf8'));
-          if (manifest.schemaVersion !== 1 || manifest.version !== process.env.UILIB_VERSION)
+          if (manifest.schemaVersion !== 1 || manifest.version !== process.env.HOST_VERSION)
             throw new Error('安装清单版本与本次构建不同');
+          const coreModules = new Set(['core', 'gallery', 'core-verification']);
           if (!manifest.dependencies?.length || manifest.dependencies.some(dependency =>
-            dependency.group !== process.env.UILIB_GROUP || dependency.version !== process.env.UILIB_VERSION))
-            throw new Error('安装依赖未使用本次精确 Maven 坐标');
+            dependency.group !== (coreModules.has(dependency.module) ? process.env.CORE_GROUP : process.env.PLATFORM_GROUP) ||
+            dependency.version !==
+              (coreModules.has(dependency.module) ? process.env.CORE_VERSION : process.env.PLATFORM_VERSION)))
+            throw new Error('安装依赖未使用显式选择的 Maven 坐标');
           if (!manifest.files?.length) throw new Error('安装清单为空');
           for (const file of [...manifest.files, ...manifest.dependencies]) {
             const sha256 = crypto.createHash('sha256').update(fs.readFileSync(file.source)).digest('hex');

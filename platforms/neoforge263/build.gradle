@@ -3,8 +3,9 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148'
 }
 
-version = findProperty('uilibVersion') ?: '5.0.0-beta1'
-group = findProperty('uilibGroup') ?: (version.toString().startsWith('4.') ? 'club.heiqi.uilib' : 'asia.quanhuzeyu.uilib')
+ext.gitVersionRoot = file('../..')
+apply from: '../../gradle/git-version.gradle'
+group = findProperty('uilibGroup') ?: (version.toString().tokenize('.')[0].toInteger() >= 5 ? 'asia.quanhuzeyu.uilib' : 'club.heiqi.uilib')
 base.archivesName = 'qz_uilib-neoforge263'
 
 def repositoryRoot = projectDir.toPath().resolve('../..').normalize().toFile()
@@ -82,8 +83,9 @@ tasks.withType(JavaCompile).configureEach {
 def nestedResources = { String name, List<String> modules ->
     tasks.register(name) {
         inputs.files(modules.collect { uilibArtifacts[it] })
-        inputs.property('uilibVersion', project.version.toString())
-        inputs.property('uilibGroup', project.group.toString())
+        inputs.property('dependencyCoordinates', modules.collect { module ->
+            uilibArtifacts[module].dependencies.collect { dependency -> dependency.group + ':' + dependency.name + ':' + dependency.version }
+        })
         outputs.dir(layout.buildDirectory.dir('generated/' + name))
         doLast {
             def root = layout.buildDirectory.dir('generated/' + name).get().asFile
@@ -95,7 +97,12 @@ def nestedResources = { String name, List<String> modules ->
                     from(uilibArtifacts[module]) { rename { module + '.jar' } }
                 }
             }
-            def jars = modules.collect { module -> [identifier: [group: project.group.toString(), artifact: module], version: [range: '[' + project.version + ']', artifactVersion: project.version.toString()], path: 'META-INF/jarjar/' + module + '.jar', isObfuscated: false] }
+            def jars = modules.collect { module ->
+                def coordinate = uilibArtifacts[module].resolvedConfiguration.resolvedArtifacts.iterator().next().moduleVersion.id
+                [identifier: [group: coordinate.group, artifact: coordinate.name],
+                 version: [range: '[' + coordinate.version + ']', artifactVersion: coordinate.version],
+                 path: 'META-INF/jarjar/' + module + '.jar', isObfuscated: false]
+            }
             new File(jarjar, 'metadata.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([jars: jars])) + '\n'
         }
     }
@@ -125,8 +132,11 @@ def verifyMediaBundle = tasks.register('verifyMediaBundle') {
             if (zip.getEntry('META-INF/neoforge.mods.toml') == null || zip.getEntry('LICENSE') == null)
                 throw new GradleException('媒体可选包缺少模组元数据或许可')
             def metadata = new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('META-INF/jarjar/metadata.json')))
+            def mediaCoordinate = uilibArtifacts['media-adapter'].resolvedConfiguration.resolvedArtifacts.iterator().next().moduleVersion.id
             if (metadata.jars.size() != 1 || metadata.jars[0].identifier.artifact != 'media-adapter' ||
-                    metadata.jars[0].version.range != '[' + project.version + ']' ||
+                    metadata.jars[0].identifier.group != mediaCoordinate.group ||
+                    metadata.jars[0].version.range != '[' + mediaCoordinate.version + ']' ||
+                    metadata.jars[0].version.artifactVersion != mediaCoordinate.version ||
                     zip.getEntry(metadata.jars[0].path) == null)
                 throw new GradleException('媒体可选包必须使用精确版本的正式媒体 JiJ')
             if (zip.entries().toList().any { it.name.endsWith('.class') || it.name.startsWith('META-INF/uilib-verification/') })

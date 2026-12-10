@@ -10,11 +10,27 @@ on:
   workflow_dispatch:
     inputs:
       uilibVersion:
-        description: 覆盖 gradle.properties 的 UILib 版本
+        description: Core 与 Platform 的共同依赖版本 fallback
+        required: false
+        type: string
+      uilibCoreVersion:
+        description: Core Maven 依赖版本；留空使用共同依赖 fallback
+        required: false
+        type: string
+      uilibPlatformVersion:
+        description: Platform Maven 依赖版本；留空使用共同依赖 fallback
+        required: false
+        type: string
+      uilibCoreGroup:
+        description: Core Maven group；留空按 Core 版本推导
+        required: false
+        type: string
+      uilibPlatformGroup:
+        description: Platform Maven group；留空按 Platform 版本推导
         required: false
         type: string
       uilibGroup:
-        description: 覆盖 gradle.properties 的 UILib Maven group
+        description: 共同 Maven group fallback
         required: false
         type: string
       uilibRepository:
@@ -44,20 +60,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      version: ${{ steps.read.outputs.version }}
+      coreVersion: ${{ steps.read.outputs.coreVersion }}
+      platformVersion: ${{ steps.read.outputs.platformVersion }}
       group: ${{ steps.read.outputs.group }}
+      coreGroup: ${{ steps.read.outputs.coreGroup }}
+      platformGroup: ${{ steps.read.outputs.platformGroup }}
       repository: ${{ steps.read.outputs.repository }}
       download: ${{ steps.read.outputs.download }}
       ready: ${{ steps.upstreams.outputs.ready }}
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: 解析版本与 Maven 输入
         id: read
         env:
           OVERRIDE_VERSION: ${{ inputs.uilibVersion }}
+          OVERRIDE_CORE_VERSION: ${{ inputs.uilibCoreVersion }}
+          OVERRIDE_PLATFORM_VERSION: ${{ inputs.uilibPlatformVersion }}
           OVERRIDE_GROUP: ${{ inputs.uilibGroup }}
+          OVERRIDE_CORE_GROUP: ${{ inputs.uilibCoreGroup }}
+          OVERRIDE_PLATFORM_GROUP: ${{ inputs.uilibPlatformGroup }}
           OVERRIDE_REPOSITORY: ${{ inputs.uilibRepository }}
         run: |
           set -euo pipefail
@@ -67,7 +91,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPLICIT_MAVEN_REPOSITORY: ${{ steps.read.outputs.repository }}
-          UILIB_VERSION: ${{ steps.read.outputs.version }}
+          CORE_VERSION: ${{ steps.read.outputs.coreVersion }}
+          PLATFORM_VERSION: ${{ steps.read.outputs.platformVersion }}
           CORE_REPOSITORY: ${{ inputs.coreRepository }}
           PLATFORM_REPOSITORY: ${{ inputs.platformRepository }}
         run: |
@@ -75,9 +100,9 @@ jobs:
           node <<'NODE'
           process.env.UPSTREAM_RELEASES = JSON.stringify([
             { repo: process.env.CORE_REPOSITORY || 'QuanhuZeYu/Qz-UILib-Core',
-              tag: process.env.UILIB_VERSION, asset: 'qz-uilib-core-' + process.env.UILIB_VERSION + '-maven.zip' },
+              tag: process.env.CORE_VERSION, asset: 'qz-uilib-core-' + process.env.CORE_VERSION + '-maven.zip' },
             { repo: process.env.PLATFORM_REPOSITORY || 'QuanhuZeYu/Qz-UILib-Platform',
-              tag: process.env.UILIB_VERSION, asset: 'qz-uilib-platform-' + process.env.UILIB_VERSION + '-maven.zip' }
+              tag: process.env.PLATFORM_VERSION, asset: 'qz-uilib-platform-' + process.env.PLATFORM_VERSION + '-maven.zip' }
           ]);
           require('./.github/scripts/upstream-ready.cjs');
           NODE
@@ -88,30 +113,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: 下载同 tag Core 与 Platform Maven ZIP
+      - name: 下载各自版本的 Core 与 Platform Maven ZIP
         env:
-          UILIB_VERSION: ${{ needs.resolve.outputs.version }}
+          CORE_VERSION: ${{ needs.resolve.outputs.coreVersion }}
+          PLATFORM_VERSION: ${{ needs.resolve.outputs.platformVersion }}
           UILIB_GROUP: ${{ needs.resolve.outputs.group }}
+          CORE_GROUP: ${{ needs.resolve.outputs.coreGroup }}
+          PLATFORM_GROUP: ${{ needs.resolve.outputs.platformGroup }}
           CORE_REPOSITORY: ${{ inputs.coreRepository }}
           PLATFORM_REPOSITORY: ${{ inputs.platformRepository }}
         run: |
           set -euo pipefail
           core_repo="${CORE_REPOSITORY:-QuanhuZeYu/Qz-UILib-Core}"
           platform_repo="${PLATFORM_REPOSITORY:-QuanhuZeYu/Qz-UILib-Platform}"
-          group_path="$(printf '%s' "$UILIB_GROUP" | tr '.' '/')"
+          core_group_path="$(printf '%s' "$CORE_GROUP" | tr '.' '/')"
+          platform_group_path="$(printf '%s' "$PLATFORM_GROUP" | tr '.' '/')"
           mkdir -p uilib-maven
           fetch() {
-            curl -fsSL --retry 3 -o "$3" "https://github.com/$1/releases/download/${UILIB_VERSION}/$2"
+            curl -fsSL --retry 3 -o "$4" "https://github.com/$1/releases/download/$2/$3"
           }
-          fetch "$core_repo" "qz-uilib-core-${UILIB_VERSION}-maven.zip" core.zip \
-            || { echo "缺少 $core_repo 的 ${UILIB_VERSION} Maven ZIP；发布顺序必须为 Core → Platform → Minecraft" >&2; exit 1; }
-          fetch "$platform_repo" "qz-uilib-platform-${UILIB_VERSION}-maven.zip" platform.zip \
-            || { echo "缺少 $platform_repo 的 ${UILIB_VERSION} Maven ZIP；请先完成 Platform 发布" >&2; exit 1; }
+          fetch "$core_repo" "$CORE_VERSION" "qz-uilib-core-${CORE_VERSION}-maven.zip" core.zip \
+            || { echo "缺少 $core_repo 的 ${CORE_VERSION} Maven ZIP" >&2; exit 1; }
+          fetch "$platform_repo" "$PLATFORM_VERSION" "qz-uilib-platform-${PLATFORM_VERSION}-maven.zip" platform.zip \
+            || { echo "缺少 $platform_repo 的 ${PLATFORM_VERSION} Maven ZIP" >&2; exit 1; }
           unzip -q core.zip -d uilib-maven
           unzip -q platform.zip -d uilib-maven
-          test -f "uilib-maven/${group_path}/core/${UILIB_VERSION}/core-${UILIB_VERSION}-java8.jar" \
+          test -f "uilib-maven/${core_group_path}/core/${CORE_VERSION}/core-${CORE_VERSION}-java8.jar" \
             || { echo "Core ZIP 根不是标准 Maven group 路径" >&2; exit 1; }
-          test -f "uilib-maven/${group_path}/font-adapter/${UILIB_VERSION}/font-adapter-${UILIB_VERSION}-java8.jar" \
+          test -f "uilib-maven/${platform_group_path}/font-adapter/${PLATFORM_VERSION}/font-adapter-${PLATFORM_VERSION}-java8.jar" \
             || { echo "Platform ZIP 缺少 Java8 字体适配产物" >&2; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
@@ -151,6 +180,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -178,13 +208,17 @@ jobs:
         if: needs.maven.result == 'success'
         with:
           name: uilib-maven
-          path: uilib-maven
+          path: build/ci/maven
       - name: 使用本工程 wrapper 构建
+        id: build
         working-directory: ${{ matrix.directory }}
         shell: bash
         env:
-          UILIB_VERSION: ${{ needs.resolve.outputs.version }}
+          CORE_VERSION: ${{ needs.resolve.outputs.coreVersion }}
+          PLATFORM_VERSION: ${{ needs.resolve.outputs.platformVersion }}
           UILIB_GROUP: ${{ needs.resolve.outputs.group }}
+          CORE_GROUP: ${{ needs.resolve.outputs.coreGroup }}
+          PLATFORM_GROUP: ${{ needs.resolve.outputs.platformGroup }}
           UILIB_REPOSITORY: ${{ needs.resolve.outputs.repository }}
           GRADLE_TASKS: ${{ matrix.tasks }}
           UILIB_JDK8: ${{ env.JAVA_HOME_8_X64 }}
@@ -193,30 +227,48 @@ jobs:
           # Java8 原生参数按 UTF-8 解码；Forge 根地址要求可接受的 User-Agent。
           export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS--Dsun.jnu.encoding=UTF-8 -Dhttp.agent=Mozilla/5.0}"
           if [ -z "${UILIB_REPOSITORY}" ]; then
-            UILIB_REPOSITORY="file:///$(cygpath -m "$GITHUB_WORKSPACE/uilib-maven")"
+            UILIB_REPOSITORY="file:///$(cygpath -m "$GITHUB_WORKSPACE/build/ci/maven")"
           fi
-          bash ./gradlew $GRADLE_TASKS "-PuilibVersion=$UILIB_VERSION" "-PuilibGroup=$UILIB_GROUP" "-PuilibRepository=$UILIB_REPOSITORY" \
-            "-PuilibPublicationRepository=file:///$(cygpath -m "$GITHUB_WORKSPACE/build/minecraft-maven")"
+          mkdir -p build/ci
+          group_args=()
+          if [[ -n "$UILIB_GROUP" ]]; then
+            group_args+=("-PuilibGroup=$UILIB_GROUP")
+          fi
+          bash ./gradlew versionInfo $GRADLE_TASKS "-PuilibCoreVersion=$CORE_VERSION" "-PuilibPlatformVersion=$PLATFORM_VERSION" \
+            "-PuilibCoreGroup=$CORE_GROUP" "-PuilibPlatformGroup=$PLATFORM_GROUP" "${group_args[@]}" \
+            "-PuilibRepository=$UILIB_REPOSITORY" \
+            "-PuilibPublicationRepository=file:///$(cygpath -m "$GITHUB_WORKSPACE/build/minecraft-maven")" \
+            --console=plain 2>&1 | tee build/ci/build.log
+          version="$(sed -n 's/^QZ_VERSION=//p' build/ci/build.log | tr -d '\r')"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: 检查发行资产与安装清单
         working-directory: ${{ matrix.directory }}
         shell: bash
         env:
-          UILIB_VERSION: ${{ needs.resolve.outputs.version }}
+          HOST_VERSION: ${{ steps.build.outputs.version }}
+          CORE_VERSION: ${{ needs.resolve.outputs.coreVersion }}
+          PLATFORM_VERSION: ${{ needs.resolve.outputs.platformVersion }}
           UILIB_GROUP: ${{ needs.resolve.outputs.group }}
+          CORE_GROUP: ${{ needs.resolve.outputs.coreGroup }}
+          PLATFORM_GROUP: ${{ needs.resolve.outputs.platformGroup }}
           RELEASE_HOST: ${{ matrix.host }}
         run: |
           set -euo pipefail
-          test -s "build/release/qz-uilib-minecraft-${UILIB_VERSION}-${RELEASE_HOST}.zip"
-          test -s "build/release/qz-uilib-minecraft-${UILIB_VERSION}-${RELEASE_HOST}-assets.txt"
+          test -s "build/release/qz-uilib-minecraft-${HOST_VERSION}-${RELEASE_HOST}.zip"
+          test -s "build/release/qz-uilib-minecraft-${HOST_VERSION}-${RELEASE_HOST}-assets.txt"
           node <<'NODE'
           const fs = require('node:fs');
           const crypto = require('node:crypto');
           const manifest = JSON.parse(fs.readFileSync('build/install-manifest.json', 'utf8'));
-          if (manifest.schemaVersion !== 1 || manifest.version !== process.env.UILIB_VERSION)
+          if (manifest.schemaVersion !== 1 || manifest.version !== process.env.HOST_VERSION)
             throw new Error('安装清单版本与本次构建不同');
+          const coreModules = new Set(['core', 'gallery', 'core-verification']);
           if (!manifest.dependencies?.length || manifest.dependencies.some(dependency =>
-            dependency.group !== process.env.UILIB_GROUP || dependency.version !== process.env.UILIB_VERSION))
-            throw new Error('安装依赖未使用本次精确 Maven 坐标');
+            dependency.group !== (coreModules.has(dependency.module) ? process.env.CORE_GROUP : process.env.PLATFORM_GROUP) ||
+            dependency.version !==
+              (coreModules.has(dependency.module) ? process.env.CORE_VERSION : process.env.PLATFORM_VERSION)))
+            throw new Error('安装依赖未使用显式选择的 Maven 坐标');
           if (!manifest.files?.length) throw new Error('安装清单为空');
           for (const file of [...manifest.files, ...manifest.dependencies]) {
             const sha256 = crypto.createHash('sha256').update(fs.readFileSync(file.source)).digest('hex');
@@ -235,7 +287,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-maven
-          path: build/release-maven/qz-uilib-minecraft-${{ needs.resolve.outputs.version }}-maven.zip
+          path: build/release-maven/qz-uilib-minecraft-${{ steps.build.outputs.version }}-maven.zip
           if-no-files-found: error
           compression-level: 0
       - name: 上传构建报告与安装清单

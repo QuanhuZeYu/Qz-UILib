@@ -17,7 +17,7 @@ async function main() {
   if (!Array.isArray(releases) || !releases.length) throw new Error('必须声明上游 repo/tag/asset 列表');
   for (const release of releases) {
     if (!release || typeof release.repo !== 'string' || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(release.repo)
-        || typeof release.tag !== 'string' || !/^v?\d+\.\d+\.\d+(?:[.-](?:alpha|beta|rc)(?:[.-]?\d+)?)?$/.test(release.tag)
+        || typeof release.tag !== 'string' || !/^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?$/.test(release.tag)
         || typeof release.asset !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.zip$/.test(release.asset))
       throw new Error('上游 repo/tag/asset 配置无效');
   }

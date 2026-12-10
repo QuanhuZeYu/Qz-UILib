@@ -9,25 +9,34 @@ function property(name) {
   if (values.length > 1) throw new Error('gradle.properties 重复声明 ' + name);
   return values[0]?.[1].trim() || '';
 }
-const versionPattern = /^\d+\.\d+\.\d+(?:[.-](alpha|beta|rc)(?:[.-]?\d+)?)?$/;
-const declared = property('uilibVersion');
-if (!versionPattern.test(declared)) throw new Error('uilibVersion 声明必须是精确稳定版或 alpha/beta/rc 版本');
-const version = mode === 'release' ? process.env.RELEASE_TAG : process.env.OVERRIDE_VERSION || declared;
-const match = versionPattern.exec(version || '');
-if (!match) throw new Error('版本必须是精确稳定版或 alpha/beta/rc 版本');
-if (mode === 'release') {
-  if (version !== declared) throw new Error('tag 与 gradle.properties 的 uilibVersion 声明不同');
-  if (process.env.CONFIRM !== 'PUBLISH ' + version) throw new Error('确认短语必须为 PUBLISH ' + version);
+const versionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?$/;
+const fallbackVersion = process.env.OVERRIDE_VERSION || property('uilibDependencyVersion') || property('uilibVersion') || '5.0.0-beta5';
+const coreVersion = process.env.OVERRIDE_CORE_VERSION || property('uilibCoreVersion') || fallbackVersion;
+const platformVersion = process.env.OVERRIDE_PLATFORM_VERSION || property('uilibPlatformVersion') || fallbackVersion;
+const repository = process.env.OVERRIDE_REPOSITORY || '';
+if (/[\r\n]/.test(repository)) throw new Error('Maven 仓地址不能包含换行');
+for (const dependencyVersion of [coreVersion, platformVersion]) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(dependencyVersion)) throw new Error('上游版本格式无效');
+  if (!repository && !versionPattern.test(dependencyVersion)) throw new Error('公开 Release 下载需要精确上游版本');
 }
-const group = process.env.OVERRIDE_GROUP || property('uilibGroup')
-  || (version.startsWith('4.') ? 'club.heiqi.uilib' : 'asia.quanhuzeyu.uilib');
-if (!/^[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*$/.test(group)) throw new Error('Maven group 格式无效');
-const output = { version, group };
 if (mode === 'release') {
-  output.prerelease = String(Boolean(match[1]));
+  const tag = process.env.RELEASE_TAG || '';
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?$/.test(tag)) throw new Error('发布 tag 格式无效');
+  if (process.env.CONFIRM !== 'PUBLISH ' + tag) throw new Error('确认短语必须为 PUBLISH ' + tag);
+}
+const group = process.env.OVERRIDE_GROUP || property('uilibGroup');
+function dependencyGroup(version) {
+  return Number(version.split('.')[0]) >= 5 ? 'asia.quanhuzeyu.uilib' : 'club.heiqi.uilib';
+}
+const coreGroup = process.env.OVERRIDE_CORE_GROUP || property('uilibCoreGroup') || group || dependencyGroup(coreVersion);
+const platformGroup = process.env.OVERRIDE_PLATFORM_GROUP || property('uilibPlatformGroup') || group || dependencyGroup(platformVersion);
+for (const selectedGroup of [group, coreGroup, platformGroup].filter(Boolean)) {
+  if (!/^[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*$/.test(selectedGroup)) throw new Error('Maven group 格式无效');
+}
+const output = { coreVersion, platformVersion, group, coreGroup, platformGroup };
+if (mode === 'release') {
+  output.prerelease = String(process.env.RELEASE_TAG.includes('-'));
 } else {
-  const repository = process.env.OVERRIDE_REPOSITORY || '';
-  if (/[\r\n]/.test(repository)) throw new Error('Maven 仓地址不能包含换行');
   output.repository = repository;
   output.download = String(!repository);
 }

@@ -1,7 +1,13 @@
 // 跨仓依赖经 Maven 解析；开发包提供原包名，发行包使用私有重定位核心。
-val uilibVersion = findProperty("uilibDependencyVersion")?.toString() ?: project.version.toString()
-val uilibGroup = findProperty("uilibGroup")?.toString()
-    ?: if (uilibVersion.startsWith("4.")) "club.heiqi.uilib" else "asia.quanhuzeyu.uilib"
+val dependencyVersion = findProperty("uilibDependencyVersion")?.toString()
+    ?: findProperty("uilibVersion")?.toString() ?: "5.0.0-beta5"
+val coreVersion = findProperty("uilibCoreVersion")?.toString() ?: dependencyVersion
+val platformVersion = findProperty("uilibPlatformVersion")?.toString() ?: dependencyVersion
+fun dependencyGroup(version: String) =
+    if (version.substringBefore('.').toInt() >= 5) "asia.quanhuzeyu.uilib" else "club.heiqi.uilib"
+val commonGroup = findProperty("uilibGroup")?.toString()
+val coreGroup = findProperty("uilibCoreGroup")?.toString() ?: commonGroup ?: dependencyGroup(coreVersion)
+val platformGroup = findProperty("uilibPlatformGroup")?.toString() ?: commonGroup ?: dependencyGroup(platformVersion)
 repositories.maven {
     name = "MojangICU"
     url = uri("https://libraries.minecraft.net")
@@ -11,13 +17,16 @@ findProperty("uilibRepository")?.toString()?.let { repository ->
     val uilibMaven = repositories.maven { name = "UILib"; url = uri(repository) }
     repositories.exclusiveContent {
         forRepositories(uilibMaven)
-        filter { includeGroup(uilibGroup) }
+        filter { setOf(coreGroup, platformGroup).forEach { includeGroup(it) } }
     }
 }
 fun artifact(name: String, module: String, classifier: String = "") = configurations.create(name) {
     isCanBeConsumed = false
     isTransitive = false
-    dependencies.add(project.dependencies.create("$uilibGroup:$module:$uilibVersion" + if (classifier.isEmpty()) "" else ":$classifier"))
+    val coreModule = module in listOf("core", "gallery", "core-verification")
+    val dependencyVersion = if (coreModule) coreVersion else platformVersion
+    val dependencyGroup = if (coreModule) coreGroup else platformGroup
+    dependencies.add(project.dependencies.create("$dependencyGroup:$module:$dependencyVersion" + if (classifier.isEmpty()) "" else ":$classifier"))
 }
 artifact("uilibCore8", "core", "java8")
 artifact("uilibCore21", "core")

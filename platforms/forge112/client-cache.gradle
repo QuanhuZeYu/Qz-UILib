@@ -6,8 +6,9 @@ repositories {
     mavenCentral()
     maven { url = 'https://maven.minecraftforge.net' }
 }
-version = findProperty('uilibVersion') ?: '5.0.0-beta1'
-group = findProperty('uilibGroup') ?: (version.toString().startsWith('4.') ? 'club.heiqi.uilib' : 'asia.quanhuzeyu.uilib')
+ext.gitVersionRoot = file('../..')
+apply from: '../../gradle/git-version.gradle'
+group = findProperty('uilibGroup') ?: (version.toString().tokenize('.')[0].toInteger() >= 5 ? 'asia.quanhuzeyu.uilib' : 'club.heiqi.uilib')
 ext.uilibJavaTarget = 8
 ext.uilibBinding = 'lwjgl2'
 apply from: '../../gradle/loader-dependencies.gradle'
@@ -31,7 +32,7 @@ def configurePrismBuild = { task, includeManual ->
                 '--jdk', jdk, '--snapshot', mappings,
                 '--repository', file('../..'), '--project', projectDir,
                 '--shared', layout.buildDirectory.dir(includeManual ? 'resolved-uilib-manual' : 'resolved-uilib').get().asFile,
-                '--version', project.findProperty('uilibVersion') ?: '5.0.0-beta1'
+                '--version', project.version.toString()
         if (includeManual) task.args '--install-bundle'
         task.environment 'PYTHONUTF8', '1'
     }
@@ -77,4 +78,3 @@ tasks.register('verifyInputQueue', JavaExec) {
     jvmArgs '-Dfile.encoding=UTF-8'
 }
 tasks.named('check') { dependsOn 'verifyInputQueue' }
-
