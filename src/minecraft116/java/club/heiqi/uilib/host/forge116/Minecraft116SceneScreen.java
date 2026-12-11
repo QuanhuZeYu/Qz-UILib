@@ -73,7 +73,7 @@ public class Minecraft116SceneScreen extends Screen {
         try {
             ScenePageSession created = ScenePageSession.open(services.domain(), host, services.fonts(), context -> {
                 context.own(host); owned[0] = true;
-                page.build(context);
+                host.buildPage(page, context);
             }, closing -> closeOpening(closing, openingInputs[0], host));
             session = opened = created;
             inputs = openingInputs[0] = new EmbeddedSceneInputs(created, new SceneEditEvent.Clipboard() {

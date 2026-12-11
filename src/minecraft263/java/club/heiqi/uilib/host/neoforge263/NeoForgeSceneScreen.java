@@ -76,7 +76,7 @@ public class NeoForgeSceneScreen extends Screen {
                 try {
                     ownPageResources(context);
                     context.own(host); owned[0] = true;
-                    content.build(context);
+                    host.buildPage(content, context);
                 } catch (RuntimeException | Error failure) { original = failure; throw failure; }
                 finally {
                     try {

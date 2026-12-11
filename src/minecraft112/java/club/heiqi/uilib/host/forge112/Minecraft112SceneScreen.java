@@ -73,7 +73,7 @@ public class Minecraft112SceneScreen extends GuiScreen {
             repeatEvents = openingRepeat[0] = new RepeatEvents();
             ScenePageSession created = ScenePageSession.open(services.domain(), host, services.fonts(), context -> {
                 context.own(host); owned[0] = true;
-                page.build(context);
+                host.buildPage(page, context);
             }, closing -> closeOpening(closing, openingInputs[0], host, openingRepeat[0]));
             session = opened = created;
             inputs = openingInputs[0] = new EmbeddedSceneInputs(created, new SceneEditEvent.Clipboard() {

@@ -81,7 +81,7 @@ public class MinecraftSceneScreen extends GuiScreen {
                             ctx -> {
                                 ctx.own(host);
                                 owned[0] = true;
-                                page.build(ctx);
+                                host.buildPage(page, ctx);
                             },
                             closing -> closeOpening(closing, openingInputs[0]));
             session = opened;

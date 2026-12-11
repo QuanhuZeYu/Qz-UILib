@@ -53,6 +53,15 @@ public final class MinecraftSceneHost implements SceneHost, SceneTextMeasurer, A
         return images.images();
     }
 
+    public club.heiqi.uilib.host.client.gl.GlHostSurfaces hostSurfaces() {
+        return renderer.hostSurfaces();
+    }
+
+    public void buildPage(club.heiqi.uilib.ui.scene.host.ScenePage page,
+            club.heiqi.uilib.ui.scene.host.ScenePageContext context) {
+        renderer.buildPage(page, context);
+    }
+
     @Override
     public void prepareResources() {
         images.prepareResources();
