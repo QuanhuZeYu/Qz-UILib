@@ -16,6 +16,9 @@ async function main() {
   const releases = JSON.parse(process.env.UPSTREAM_RELEASES || 'null');
   if (!Array.isArray(releases) || !releases.length) throw new Error('必须声明上游 repo/tag/asset 列表');
   for (const release of releases) {
+    if (/-\d+-g[0-9a-f]+(?:$|[.-])/.test(release?.tag || '')) {
+      throw new Error('Git 开发坐标需要明确 Maven 仓或默认声明的提交基线：' + release.tag);
+    }
     if (!release || typeof release.repo !== 'string' || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(release.repo)
         || typeof release.tag !== 'string' || !/^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?$/.test(release.tag)
         || typeof release.asset !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.zip$/.test(release.asset))

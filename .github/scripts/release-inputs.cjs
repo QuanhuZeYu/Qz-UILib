@@ -39,5 +39,11 @@ if (mode === 'release') {
 } else {
   output.repository = repository;
   output.download = String(!repository);
+  // 显式覆盖继续走原来源校验；开发提交只交给锁定提交基线。
+  const overridden = ['OVERRIDE_VERSION', 'OVERRIDE_CORE_VERSION', 'OVERRIDE_PLATFORM_VERSION',
+    'OVERRIDE_GROUP', 'OVERRIDE_CORE_GROUP', 'OVERRIDE_PLATFORM_GROUP', 'OVERRIDE_REPOSITORY']
+    .some(name => Boolean(process.env[name]));
+  output.baseline = String(!overridden && process.env.ALLOW_BASELINE === 'true' &&
+    [coreVersion, platformVersion].some(version => /-\d+-g[0-9a-f]+(?:$|[.-])/.test(version)));
 }
 fs.appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(output).map(([key, value]) => key + '=' + value + '\n').join(''));
