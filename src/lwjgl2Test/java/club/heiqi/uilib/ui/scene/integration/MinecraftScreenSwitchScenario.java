@@ -16,6 +16,7 @@ import club.heiqi.uilib.ui.host.minecraft.MinecraftSceneScreen;
 import club.heiqi.uilib.ui.reactive.ReactiveDomain;
 import club.heiqi.uilib.ui.scene.host.SceneHost;
 import club.heiqi.uilib.ui.scene.host.ScenePageSession;
+import club.heiqi.uilib.ui.scene.input.SceneEditEvent;
 import club.heiqi.uilib.ui.scene.input.ScenePointerEvent;
 import club.heiqi.uilib.ui.scene.input.SceneKey;
 import club.heiqi.uilib.ui.scene.input.SceneShortcut;
@@ -33,7 +34,7 @@ import club.heiqi.uilib.ui.scene.text.TextLayout;
 
 /** 验证实际 MC screen.drawScreen 与正式 Session，隔离环境提供窗口及原生历史事实。 */
 public final class MinecraftScreenSwitchScenario extends TestApplication {
-    private boolean nativeOnly;
+    private ActiveWindow active;
     private static final class Host implements SceneHost {
         int frames;
         private volatile SceneSemanticSnapshot semantics = SceneSemanticSnapshot.EMPTY;
@@ -107,11 +108,9 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
         final Field keyboard = nativeField(Keyboard.class, "created");
         final Field buffer = nativeField(Keyboard.class, "readBuffer");
         final Object oldBuffer = buffer.get(null);
-        final ActiveWindow active;
         NativeHistoryEnvironment() throws Exception {
             require(!org.lwjgl.opengl.Display.isCreated() && !Keyboard.isCreated() && !org.lwjgl.input.Mouse.isCreated(),
                     "无窗口输入场景必须在未创建原生设备的隔离JVM执行");
-            active = new ActiveWindow(true);
             window.setBoolean(null, true);
             keyboard.setBoolean(null, true);
             buffer.set(null, ByteBuffer.allocate(0));
@@ -120,7 +119,9 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
             Field result = type.getDeclaredField(name); result.setAccessible(true); return result;
         }
         public void close() throws Exception {
-            buffer.set(null, oldBuffer); keyboard.setBoolean(null, false); window.setBoolean(null, false); active.close();
+            buffer.set(null, oldBuffer);
+            keyboard.setBoolean(null, false);
+            window.setBoolean(null, false);
         }
     }
 
@@ -277,7 +278,7 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
         Minecraft mc = (Minecraft) unsafe().allocateInstance(Minecraft.class);
         boolean repeats = Keyboard.areRepeatEventsEnabled();
         Keyboard.enableRepeatEvents(true);
-        try (ActiveWindow active = new ActiveWindow(nativeOnly); NativeCharacters history = new NativeCharacters();
+        try (NativeCharacters history = new NativeCharacters();
                 NativeField input = new NativeField(mc)) {
             mc.currentScreen = input.screen;
             history.physical(Keyboard.KEY_LCONTROL, Keyboard.KEY_F);
@@ -304,7 +305,8 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
             history.keys(down(Keyboard.KEY_LCONTROL), down(Keyboard.KEY_S)); input.screen.drawScreen(0, 0, 0);
             history.keys(repeat(Keyboard.KEY_S)); input.screen.drawScreen(0, 0, 0);
             require(input.saves == 1, "应用命令repeat重复执行");
-            active.available = false; input.screen.drawScreen(0, 0, 0);
+            active.available = false;
+            input.screen.drawScreen(0, 0, 0);
             active.available = true;
             history.keys(repeat(Keyboard.KEY_S)); input.screen.drawScreen(0, 0, 0);
             require(input.saves == 1, "失焦恢复的旧按压激活应用命令");
@@ -337,7 +339,7 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
         Minecraft mc = (Minecraft) unsafe().allocateInstance(Minecraft.class);
         boolean repeats = Keyboard.areRepeatEventsEnabled();
         Keyboard.enableRepeatEvents(true);
-        try (ActiveWindow active = new ActiveWindow(nativeOnly); NativeCharacters history = new NativeCharacters();
+        try (NativeCharacters history = new NativeCharacters();
                 NativeField input = new NativeField(mc)) {
             mc.currentScreen = input.screen;
             history.physical(Keyboard.KEY_SPACE);
@@ -366,8 +368,10 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
 
             history.physical(Keyboard.KEY_SPACE); history.keys(down(Keyboard.KEY_SPACE));
             input.screen.drawScreen(0, 0, 0);
-            active.available = false; input.screen.drawScreen(0, 0, 0);
-            active.available = true; input.screen.drawScreen(0, 0, 0);
+            active.available = false;
+            input.screen.drawScreen(0, 0, 0);
+            active.available = true;
+            input.screen.drawScreen(0, 0, 0);
             input.domain.execute(() -> pageFocus(input.page.runtime(), input.action[0]));
             history.physical(); history.keys(up(Keyboard.KEY_SPACE)); input.screen.drawScreen(0, 0, 0);
             require(input.activations == 1, "失焦恢复的Space旧UP激活按钮");
@@ -391,7 +395,7 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
     private void nativeNamedKeys() throws Exception {
         Minecraft mc = (Minecraft) unsafe().allocateInstance(Minecraft.class);
         boolean repeats = Keyboard.areRepeatEventsEnabled(); Keyboard.enableRepeatEvents(true);
-        try (ActiveWindow active = new ActiveWindow(nativeOnly); NativeCharacters history = new NativeCharacters();
+        try (NativeCharacters history = new NativeCharacters();
                 NativeField input = new NativeField(mc)) {
             input.activate(mc);
             input.domain.execute(() -> pageFocus(input.page.runtime(), input.action[0]));
@@ -410,7 +414,7 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
 
     private void nativeSemantics() throws Exception {
         Minecraft mc = (Minecraft) unsafe().allocateInstance(Minecraft.class);
-        try (ActiveWindow active = new ActiveWindow(nativeOnly); NativeCharacters history = new NativeCharacters();
+        try (NativeCharacters history = new NativeCharacters();
                 NativeField input = new NativeField(mc)) {
             input.activate(mc);
             SceneSemanticSnapshot before = input.screen.semantics();
@@ -454,7 +458,7 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
 
     private void nativeRenderCadence() throws Exception {
         Minecraft mc = (Minecraft) unsafe().allocateInstance(Minecraft.class);
-        try (ActiveWindow active = new ActiveWindow(nativeOnly); NativeCharacters history = new NativeCharacters();
+        try (NativeCharacters history = new NativeCharacters();
                 NativeField input = new NativeField(mc)) {
             input.activate(mc);
             input.screen.handleInput(); // 首个逻辑 tick 后，逐帧验证 render 的独立采集。
@@ -477,7 +481,7 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
 
     private void closeWhileCollecting(boolean switchPage) throws Exception {
         Minecraft mc = (Minecraft) unsafe().allocateInstance(Minecraft.class);
-        try (ActiveWindow active = new ActiveWindow(nativeOnly); NativeCharacters history = new NativeCharacters();
+        try (NativeCharacters history = new NativeCharacters();
                 NativeField old = new NativeField(mc); NativeField next = new NativeField(mc)) {
             old.activate(mc);
             int oldFrames = old.host.frames;
@@ -504,9 +508,47 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
         }
     }
 
+    private void nativeFocusLoss() throws Exception {
+        Minecraft mc = (Minecraft) unsafe().allocateInstance(Minecraft.class);
+        try (NativeCharacters history = new NativeCharacters(); NativeField input = new NativeField(mc)) {
+            input.activate(mc);
+            history.load('A');
+            input.screen.drawScreen(0, 0, 0);
+            input.page.edit(SceneEditEvent.composition("候选", true));
+            input.screen.drawScreen(0, 0, 0);
+            input.domain.execute(() -> {
+                require(input.page.runtime().focusRouter().focused().get() == input.node[0], "字段尚未取得焦点");
+                require(input.state[0].snapshot().get().composing, "未建立组字");
+            });
+            require(input.draft().equals("A"), "组字覆盖了原草稿：" + input.draft());
+
+            // 按 tick 采集，再由 draw 消费同一批输入，失焦不能同步改写尚未结算的草稿。
+            active.available = false;
+            input.screen.handleInput();
+            input.domain.execute(() -> {
+                require(input.page.runtime().focusRouter().focused().get() == input.node[0], "采集时提前移除了焦点");
+                require(input.state[0].snapshot().get().composing, "采集时提前清除了组字");
+            });
+            input.page.edit(SceneEditEvent.text("迟到"));
+            input.screen.drawScreen(0, 0, 0);
+            input.domain.execute(() -> {
+                require(input.page.runtime().focusRouter().focused().get() == null, "失焦帧仍有焦点");
+                require(!input.state[0].snapshot().get().composing, "失焦帧未结束组字");
+            });
+            require(input.draft().equals("A"), "失焦后的同批文字落到旧字段：" + input.draft());
+
+            active.available = true;
+            input.screen.drawScreen(0, 0, 0);
+            input.focus();
+            history.load('B');
+            input.screen.drawScreen(0, 0, 0);
+            require(input.draft().equals("AB"), "恢复后的新文本未正常提交：" + input.draft());
+        }
+    }
+
     @Override
     protected void runTests() throws Exception {
-        nativeOnly = arguments().length == 1 && arguments()[0].equals("native-only");
+        boolean nativeOnly = arguments().length == 1 && arguments()[0].equals("native-only");
         if (nativeOnly) {
             scenario("无SDL宿主加载保持Java8普通输入入口", () -> {
                 require(!club.heiqi.uilib.ui.host.minecraft.SceneNativeTextInput.supported()
@@ -514,8 +556,11 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
                         "无SDL消费资源仍选择增强输入");
             });
             own(new NativeHistoryEnvironment());
+        } else {
+            own(new DisplayTestEnvironment(80, 60, "UILib MC screen same-frame switch"));
         }
-        else own(new DisplayTestEnvironment(80, 60, "UILib MC screen same-frame switch"));
+        // 整个测试应用只安装一次 Display 代理，场景间仅切换可用性事实。
+        active = own(new ActiveWindow(nativeOnly));
         scenario("原生命令切焦、文本顺序与物理尾部隔离", this::nativeCommands);
         scenario("原生Space按下释放与焦点取消、双Enter起手", this::nativeKeyPhases);
         scenario("常用命名键经真实历史与同批释放重按", this::nativeNamedKeys);
@@ -523,12 +568,11 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
         scenario("中间render采集原生字符且后续tick不重放", this::nativeRenderCadence);
         scenario("原生采集中关闭不访问旧会话", () -> closeWhileCollecting(false));
         scenario("原生采集中切页隔离历史尾部", () -> closeWhileCollecting(true));
+        scenario("失焦按序结束组字，隔离迟到文本并允许重新输入", this::nativeFocusLoss);
         if (nativeOnly) return;
         scenario("点击切页当帧提交新页且旧输入不转投", () -> {
             // 使用分配实例提供 currentScreen 身份，页面仍通过生产构造器创建。
-            Field access = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            access.setAccessible(true);
-            Minecraft mc = (Minecraft) ((sun.misc.Unsafe) access.get(null)).allocateInstance(Minecraft.class);
+            Minecraft mc = (Minecraft) unsafe().allocateInstance(Minecraft.class);
             MinecraftSceneScreen first = new MinecraftSceneScreen(context -> {});
             MinecraftSceneScreen second = new MinecraftSceneScreen(context -> {});
             field(GuiScreen.class, first, "mc", mc);
@@ -562,63 +606,6 @@ public final class MinecraftScreenSwitchScenario extends TestApplication {
             second.drawScreen(10, 10, 0);
             require(newHost.frames == 2, "下一正常帧不能继续呈现新页");
             System.out.println("ACTUAL_MC_DRAW oldReplay=1 newReplay=2 oldClick=1 newClick=0");
-        });
-        scenario("MC失焦入口按采集序列清焦点和组字", () -> {
-            ReactiveDomain domain = ReactiveDomain.direct();
-            club.heiqi.uilib.ui.scene.edit.SceneEditState[] declared = {null};
-            domain.execute(() -> declared[0] = new club.heiqi.uilib.ui.scene.edit.SceneEditState(domain, "A"));
-            club.heiqi.uilib.ui.scene.edit.SceneEditState state = declared[0];
-            SceneNode[] node = {null};
-            SceneTextMeasurer text = own(new club.heiqi.uilib.ui.scene.text.font.FontTextService(
-                    club.heiqi.uilib.host.font.IsolatedFontEngine.shared()));
-            Host host = new Host();
-            ScenePageSession session = own(ScenePageSession.open(domain, host, text, context -> {
-                node[0] = club.heiqi.uilib.ui.scene.control.SceneTextField.create(context, state,
-                        domain.signal(club.heiqi.uilib.ui.scene.control.SceneTheme.light()),
-                        domain.signal(false), ignored -> {});
-                context.mount(node[0]);
-            }));
-            MinecraftSceneScreen screen = new MinecraftSceneScreen(context -> {});
-            AutoCloseable inputs = own(installSession(screen, session, host::semantics));
-            session.frame();
-            domain.execute(() -> session.runtime().focusRouter().request(session.runtime().captureMount(node[0])));
-            session.edit(club.heiqi.uilib.ui.scene.input.SceneEditEvent.composition("候选", true));
-            session.frame();
-            domain.execute(() -> require(session.runtime().focusRouter().focused().get() == node[0]
-                    && state.snapshot().get().composing, "失焦前未建立真实焦点和组字"));
-            field(inputs.getClass(), inputs, "pointerWindowActive", true);
-            // 只注入Display的原生可用性事实；实际Inputs/有序事件与核心焦点协议照常运行。
-            Field displayField = org.lwjgl.opengl.Display.class.getDeclaredField("display_impl");
-            displayField.setAccessible(true);
-            Object original = displayField.get(null);
-            Object inactive = java.lang.reflect.Proxy.newProxyInstance(original.getClass().getClassLoader(),
-                    new Class<?>[] {displayField.getType()}, (proxy, method, arguments) -> {
-                        if (method.getName().equals("isActive")) return false;
-                        method.setAccessible(true);
-                        return method.invoke(original, arguments);
-                    });
-            Field access = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            access.setAccessible(true);
-            sun.misc.Unsafe unsafe = (sun.misc.Unsafe) access.get(null);
-            Object base = unsafe.staticFieldBase(displayField);
-            long offset = unsafe.staticFieldOffset(displayField);
-            java.lang.reflect.Method sync = inputs.getClass().getDeclaredMethod("syncInputAvailability");
-            sync.setAccessible(true);
-            try {
-                unsafe.putObjectVolatile(base, offset, inactive);
-                sync.invoke(inputs);
-            } finally {
-                unsafe.putObjectVolatile(base, offset, original);
-            }
-            domain.execute(() -> require(session.runtime().focusRouter().focused().get() == node[0],
-                    "采集失焦事实过早改焦点"));
-            session.edit(club.heiqi.uilib.ui.scene.input.SceneEditEvent.text("迟到"));
-            session.frame();
-            domain.execute(() -> {
-                require(session.runtime().focusRouter().focused().get() == null && !state.snapshot().get().composing,
-                        "MC失焦未经正式入口清焦点/组字");
-                require(state.snapshot().get().text.equals("A"), "失焦后的同批文字落到旧字段");
-            });
         });
     }
 
