@@ -1,6 +1,6 @@
 // 正式发行装配：每个 wrapper 独立产出 build/release，跨版本同名 GL 库只存在于各自安装 ZIP 内。
 // 调用方在 apply 之前提供：
-//   ext.uilibReleaseHost            宿主标签（forge112 / forge116 / neoforge263）
+//   ext.uilibReleaseHost            宿主标签（1.7.10 / forge112 / forge116 / neoforge263）
 //   ext.uilibReleaseRequirements    运行要求说明
 //   ext.uilibReleaseInstallAssets   [from:, name:, role:] 安装 ZIP 内容
 //   ext.uilibReleaseTopLevelAssets  [from:, name:, role:] 顶层附件
@@ -17,10 +17,13 @@ def requirements = project.ext.has('uilibReleaseRequirements') ? (project.ext.ui
 def extraDependencies = project.ext.has('uilibReleaseExtraDependencies') ? (project.ext.uilibReleaseExtraDependencies as List) : []
 
 def manifestTask = tasks.register('releaseAssetsManifest') {
+    // 执行期只保留清单字段，避免配置缓存捕获资产来源中的任务或 Configuration。
+    def installEntries = installAssets.collect { [it.name, it.role] }
+    def topLevelEntries = topLevelAssets.collect { [it.name, it.role] }
     inputs.property 'uilibVersion', releaseVersion
     inputs.property 'requirements', requirements
-    inputs.property 'installAssets', installAssets.collect { [it.name, it.role] }
-    inputs.property 'topLevelAssets', topLevelAssets.collect { [it.name, it.role] }
+    inputs.property 'installAssets', installEntries
+    inputs.property 'topLevelAssets', topLevelEntries
     outputs.file manifestFile
     doLast {
         def text = new StringBuilder()
@@ -29,12 +32,12 @@ def manifestTask = tasks.register('releaseAssetsManifest') {
         text.append('运行要求：\n')
         requirements.each { text.append('- ').append(it).append('\n') }
         text.append('\n安装包内容：\n')
-        installAssets.each { text.append('- ').append(it.name).append('：').append(it.role).append('\n') }
+        installEntries.each { name, role -> text.append('- ').append(name).append('：').append(role).append('\n') }
         text.append('\n本次顶层附件：\n')
-        topLevelAssets.each { text.append('- ').append(it.name).append('：').append(it.role).append('\n') }
+        topLevelEntries.each { name, role -> text.append('- ').append(name).append('：').append(role).append('\n') }
         def file = manifestFile.get().asFile
         file.parentFile.mkdirs()
-        file.text = text.toString()
+        file.setText(text.toString(), 'UTF-8')
     }
 }
 
