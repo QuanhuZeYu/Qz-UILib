@@ -5,15 +5,12 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 import club.heiqi.uilib.host.client.font.LegacyFontConfiguration;
 import club.heiqi.uilib.host.client.font.VanillaFontOptions;
 import club.heiqi.uilib.testing.TestApplication;
-import club.heiqi.uilib.ui.config.ConfigCodecs;
-import club.heiqi.uilib.ui.config.ConfigKey;
 import club.heiqi.uilib.ui.config.ConfigSchema;
 import club.heiqi.uilib.ui.config.ConfigSession;
 import club.heiqi.uilib.ui.reactive.ReactiveDomain;
@@ -28,43 +25,6 @@ public final class LegacyFontConfigurationScenario extends TestApplication {
     @Override
     protected void runTests() throws Exception {
         List<FontSource> builtins = FontTextService.defaultSources(getClass().getClassLoader(), 1);
-        scenario("UTF8 BOM 路径原语义与核心配置迁移", () -> {
-            String first = "C:/字体/中文 #=<>.otf";
-            String second = "D:/fonts/second font.ttf";
-            Path file = fixture("\uFEFF# Configuration file\r\n\r\nfont{\r\n"
-                    + "    B:replaceVanillaFont=false\r\n    S:systemFontFiles <\r\n"
-                    + "        " + first + "  \r\n\t  " + second + "\t\r\n    >\r\n}\r\n");
-            byte[] before = Files.readAllBytes(file);
-            LegacyFontConfiguration.Snapshot old = LegacyFontConfiguration.read(file);
-            require(!old.enabled, "迁移原开关");
-            require(old.paths.equals(Arrays.asList(first, second)), "Forge 路径 trim，内部特殊字符不变");
-            try {
-                old.paths.add("不能修改");
-                throw new AssertionError("迁移快照应不可变");
-            } catch (UnsupportedOperationException expected) { }
-            List<String> expected = new ArrayList<>(Arrays.asList("file:" + first, "file:" + second));
-            expected.addAll(FontCandidateConfiguration.defaults(builtins));
-            ReactiveDomain domain = ReactiveDomain.direct();
-            ConfigKey<Boolean> enabled = new ConfigKey<>("mc.replaceVanillaFont", ConfigCodecs.BOOLEAN, true);
-            ConfigKey<List<String>> candidates = FontCandidateConfiguration.key(builtins);
-            Path saved = file.resolveSibling("font.yaml");
-            onClose(() -> Files.deleteIfExists(saved));
-            domain.execute(() -> {
-                ConfigSession config = new ConfigSession(domain, ConfigSchema.of(enabled, candidates));
-                config.set(enabled, old.enabled);
-                config.set(candidates, FontCandidateConfiguration.migrate(old.paths, builtins));
-                require(!config.get(enabled) && config.get(candidates).equals(expected),
-                        "核心发布开关、旧路径前缀和当次默认完整尾链");
-                try {
-                    config.save(saved);
-                    ConfigSession reloaded = new ConfigSession(domain, ConfigSchema.of(enabled, candidates));
-                    reloaded.load(saved);
-                    require(!reloaded.get(enabled) && reloaded.get(candidates).equals(expected),
-                            "新配置文件保存完整迁移结果");
-                } catch (IOException error) { throw new UncheckedIOException(error); }
-            });
-            require(Arrays.equals(before, Files.readAllBytes(file)), "成功迁移不修改旧文件字节");
-        });
         scenario("通用激进合批配置缺项保守及truefalse实际重载", () -> {
             Path saved = fixture("mc:\n  replaceVanillaFont: true\n");
             ReactiveDomain domain = ReactiveDomain.direct();
@@ -89,13 +49,19 @@ public final class LegacyFontConfigurationScenario extends TestApplication {
             });
         });
         scenario("旧 BOM 编码只读兼容", () -> {
-            for (String encoding : Arrays.asList("UTF-16LE", "UTF-16BE", "UTF-32BE")) {
+            for (String encoding : Arrays.asList("UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32BE")) {
                 String text = "\uFEFFfont {\nB:replaceVanillaFont=false\nS:systemFontFiles <\n C:/字体/旧.ttf\n >\n}\n";
                 Path file = fixture("");
                 Files.write(file, text.getBytes(java.nio.charset.Charset.forName(encoding)));
                 LegacyFontConfiguration.Snapshot old = readUnchanged(file);
                 require(!old.enabled && old.paths.equals(Arrays.asList("C:/字体/旧.ttf")),
                         "旧编码合法声明不改变有效值: " + encoding);
+                try {
+                    old.paths.add("不能修改");
+                    throw new AssertionError("迁移快照应不可变");
+                } catch (UnsupportedOperationException expected) {
+                    // 路径快照只读。
+                }
             }
         });
         scenario("缺项和旧空列表采用原默认尾链", () -> {

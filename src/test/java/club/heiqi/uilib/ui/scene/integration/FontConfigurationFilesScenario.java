@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -13,7 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import club.heiqi.uilib.testing.TestApplication;
 import club.heiqi.uilib.host.client.font.FontConfigurationFiles;
-import club.heiqi.uilib.ui.config.ConfigCodecs;
+import club.heiqi.uilib.host.client.font.VanillaFontOptions;
 import club.heiqi.uilib.ui.config.ConfigDocument;
 import club.heiqi.uilib.ui.config.ConfigKey;
 import club.heiqi.uilib.ui.config.ConfigSchema;
@@ -27,7 +28,7 @@ import club.heiqi.uilib.ui.scene.text.font.FontTextService;
 public final class FontConfigurationFilesScenario extends TestApplication {
     public static void main(String[] args) throws Exception { new FontConfigurationFilesScenario().run(); }
     private List<FontSource> builtins;
-    private final ConfigKey<Boolean> enabled = new ConfigKey<>("mc.replaceVanillaFont", ConfigCodecs.BOOLEAN, true);
+    private final ConfigKey<Boolean> enabled = VanillaFontOptions.REPLACE_VANILLA;
     private ConfigKey<List<String>> candidates;
 
     @Override protected void runTests() throws Exception {
@@ -47,13 +48,22 @@ public final class FontConfigurationFilesScenario extends TestApplication {
             Files.write(properties, "损坏Properties".getBytes(StandardCharsets.UTF_8));
             load(old, false, Collections.emptyList());
         });
-        scenario("旧Forge一次迁移维持完整顺序并保留原文件", () -> {
+        scenario("旧 Forge 路径按序迁入 YAML，后续加载不再受旧文件影响", () -> {
             Path old = fixture();
-            byte[] bytes = "font {\nB:replaceVanillaFont=false\nS:systemFontFiles <\n C:/fonts/中文.ttf\n >\n}\n".getBytes(StandardCharsets.UTF_8);
+            String first = "C:/字体/中文 #=<>.otf";
+            String second = "D:/fonts/second font.ttf";
+            String text = "\uFEFF# Configuration file\r\n\r\nfont{\r\n"
+                    + "    B:replaceVanillaFont=false\r\n    S:systemFontFiles <\r\n"
+                    + "        " + first + "  \r\n\t  " + second + "\t\r\n    >\r\n}\r\n";
+            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
             Files.write(old, bytes);
-            List<String> expected = FontCandidateConfiguration.migrate(Arrays.asList("C:/fonts/中文.ttf"), builtins);
+            List<String> expected = new ArrayList<>(Arrays.asList("file:" + first, "file:" + second));
+            expected.addAll(FontCandidateConfiguration.defaults(builtins));
             load(old, false, expected);
             require(Arrays.equals(bytes, Files.readAllBytes(old)), "迁移不改Forge文件");
+
+            Files.write(old, "font {\nB:replaceVanillaFont=true\n}\n".getBytes(StandardCharsets.UTF_8));
+            load(old, false, expected);
         });
         scenario("新YAML错误不得向旧来源降级", () -> {
             Path old = fixture();
