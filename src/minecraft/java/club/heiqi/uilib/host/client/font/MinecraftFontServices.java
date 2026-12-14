@@ -224,6 +224,11 @@ public final class MinecraftFontServices {
         return shared().fonts().generation();
     }
 
+    // 只判断已发布代的显式空列表；配置可能已更新而字体仍在异步准备。
+    static boolean hasEmptyDefaultCandidates() {
+        return shared != null && shared.fonts().defaultCandidates().isEmpty();
+    }
+
     public static long resourceRevision() {
         checkThread();
         return revision;

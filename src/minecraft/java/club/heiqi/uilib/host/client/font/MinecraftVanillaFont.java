@@ -49,7 +49,11 @@ public final class MinecraftVanillaFont {
 
     // Forge Splash 使用独立线程与 context；volatile 发布安装结果，标准入口仅在游戏 owner 线程接管。
     public static boolean active() {
-        return installed && Thread.currentThread() == ownerThread && VanillaFontOptions.enabled();
+        // 合法空列表不接管原版；非空候选的加载或排版错误仍由原通道报告。
+        return installed
+                && Thread.currentThread() == ownerThread
+                && VanillaFontOptions.enabled()
+                && !MinecraftFontServices.hasEmptyDefaultCandidates();
     }
 
     private static VanillaTextService.Settings settings(FontRendererAccess font, boolean shadow) {
