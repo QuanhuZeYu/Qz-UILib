@@ -106,7 +106,7 @@ jobs:
           fetch() {
             local repo="$1" version="$2" module="$3"
             local file="qz-uilib-${module}-${version}-maven.zip"
-            curl -fsSL --retry 3 --connect-timeout 15 --max-time 180 \
+            curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 180 \
               -o "$file" "https://github.com/$repo/releases/download/$version/$file"
             unzip -q "$file" -d uilib-maven
           }
@@ -305,16 +305,22 @@ jobs:
         run: |
           set -euo pipefail
           prefix="dist/qz-uilib-minecraft-${VERSION}"
-          test -s "${prefix}-maven.zip"
+          # 完整安装包已经包含宿主和清单。手动测试包只保留在上游 Actions 制品中。
+          assets=(--asset "${prefix}-maven.zip")
           for host in 1.7.10 forge112 forge116 neoforge263; do
-            test -s "${prefix}-${host}.zip"
-            test -s "${prefix}-${host}-assets.txt"
+            assets+=(--asset "${prefix}-${host}.zip")
           done
-          assets=()
-          for file in dist/*; do
-            assets+=(--asset "$file")
-          done
+          assets+=(
+            --asset "dist/qz_uilib-${VERSION}-sources.jar"
+            --asset "dist/qz_uilib-media-adapter-${VERSION}-java8.jar"
+            --asset "dist/qz_uilib-media-forge112-${VERSION}.jar"
+            --asset "dist/qz_uilib-media-forge116-${VERSION}.jar"
+            --asset "dist/qz_uilib-media-neoforge263-${VERSION}.jar"
+            --asset "dist/qz_uilib-neoforge263-${VERSION}-sources.jar"
+            --asset "dist/qz_uilib_forge112-${VERSION}-sources.jar"
+            --asset "dist/qz_uilib_forge116-${VERSION}-sources.jar"
+          )
           node tools/release.mjs --repo "$GITHUB_REPOSITORY" \
-            --tag "$TAG" --version "$VERSION" --title "$TAG" \
+            --tag "$TAG" --version "$VERSION" --title "Qz-UILib Minecraft $TAG" \
             --changelog ".changelogs/${VERSION}.md" "${assets[@]}" \
             --commit "$COMMIT" --tag-object "$TAG_OBJECT"

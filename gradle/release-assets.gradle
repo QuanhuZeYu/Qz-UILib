@@ -33,7 +33,7 @@ def manifestTask = tasks.register('releaseAssetsManifest') {
         requirements.each { text.append('- ').append(it).append('\n') }
         text.append('\n安装包内容：\n')
         installEntries.each { name, role -> text.append('- ').append(name).append('：').append(role).append('\n') }
-        text.append('\n本次顶层附件：\n')
+        text.append('\n独立构建文件（手动测试包仅在 Actions 提供）：\n')
         topLevelEntries.each { name, role -> text.append('- ').append(name).append('：').append(role).append('\n') }
         def file = manifestFile.get().asFile
         file.parentFile.mkdirs()
@@ -55,7 +55,7 @@ def installZip = tasks.register('releaseInstallZip', Zip) {
 
 tasks.register('releaseAssets', Sync) {
     group = 'distribution'
-    description = "装配 ${releaseHost} 的 GitHub Release 资产：安装包、正式 Mod、源包与可选附件"
+    description = "装配 ${releaseHost} 的发行构建产物：安装包、正式 Mod、源包与可选附件"
     dependsOn installZip
     dependsOn extraDependencies
     into releaseDir

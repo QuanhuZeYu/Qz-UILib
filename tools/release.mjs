@@ -109,11 +109,11 @@ async function publish() {
         const pending = assets.filter(local => !current?.assets.some(remote =>
             remote.name === local.name && remote.state === 'uploaded' && remote.digest === local.digest));
         if (pending.length) {
-            if (binding && current && !current.draft) {
+            if (binding && current) {
                 const conflict = pending.find(file => current.assets.some(item => item.name === file.name));
-                check(!conflict, `保留已公开的同名附件，请核对摘要：${conflict?.name}`);
+                check(!conflict, `保留同名附件，请核对状态和摘要：${conflict?.name}`);
             }
-            gh(['release', 'upload', ...common, ...pending.map(item => item.file), '--clobber']);
+            gh(['release', 'upload', ...common, ...pending.map(item => item.file)]);
         }
         if (binding) {
             verifyTag();
@@ -121,7 +121,7 @@ async function publish() {
             for (const item of assets) {
                 const remote = uploaded?.assets.find(asset => asset.name === item.name);
                 check(remote?.state === 'uploaded' && remote.size === item.size
-                    && (!remote.digest || remote.digest === item.digest), `远端资产校验失败：${item.name}`);
+                    && remote.digest === item.digest, `远端资产校验失败：${item.name}`);
             }
         }
         gh(['release', 'edit', ...common, ...fields, `--prerelease=${prerelease}`, `--latest=${!prerelease}`, '--draft=false']);

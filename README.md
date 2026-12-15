@@ -26,7 +26,7 @@
 ### 需要额外下载什么？
 
 - 普通使用无需示例包。需要音视频的模组另装同游戏版本的 `media` 附件。
-- 想预览控件？从[发行页](https://github.com/QuanhuZeYu/Qz-UILib/releases) 找到同版本的 `manual` 附件，进游戏后输入 `/qzcore`。体验媒体页还要安装 `media`。
+- 想预览控件？打开[发布工作流](https://github.com/QuanhuZeYu/Qz-UILib/actions/workflows/release.yml)，从同版本、同宿主的 Actions 制品中取出 `manual` 测试包，进游戏后输入 `/qzcore`。体验媒体页还要安装 `media`。
 - `sources` 和 Maven ZIP 供开发使用，不放进 `mods`。
 
 ## 开发接入
