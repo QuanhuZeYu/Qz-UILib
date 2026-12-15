@@ -101,13 +101,18 @@ async function publish() {
         const fields = ['--title', title, '--notes-file', body];
         const current = releaseInfo();
         if (!current) {
+            // 既有标签已校验；再传历史提交作为 --target 可能触发额外权限校验。
             gh(['release', 'create', ...common, '--verify-tag', '--draft', '--latest=false',
-                ...(binding ? ['--target', commit] : []), ...fields, ...(prerelease ? ['--prerelease'] : [])]);
+                ...fields, ...(prerelease ? ['--prerelease'] : [])]);
         }
         // 同一运行重试时，已上传且摘要一致的附件直接复用，不下架现有版本。
         const pending = assets.filter(local => !current?.assets.some(remote =>
             remote.name === local.name && remote.state === 'uploaded' && remote.digest === local.digest));
         if (pending.length) {
+            if (binding && current && !current.draft) {
+                const conflict = pending.find(file => current.assets.some(item => item.name === file.name));
+                check(!conflict, `保留已公开的同名附件，请核对摘要：${conflict?.name}`);
+            }
             gh(['release', 'upload', ...common, ...pending.map(item => item.file), '--clobber']);
         }
         if (binding) {
