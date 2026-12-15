@@ -47,7 +47,7 @@ on:
 permissions:
   contents: read
 
-# 同一 tag 的发布按队列串行完成。
+# 同一 tag 的发布串行执行。
 concurrency:
   group: uilib-minecraft-release-${{ inputs.tag }}
   cancel-in-progress: false
@@ -56,11 +56,12 @@ env:
   RELEASE_TAG: ${{ inputs.tag }}
 
 jobs:
-  validate:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
-      prerelease: ${{ steps.check.outputs.prerelease }}
+      commit: ${{ steps.check.outputs.commit }}
+      tag_object: ${{ steps.check.outputs.tag_object }}
       group: ${{ steps.check.outputs.group }}
       coreGroup: ${{ steps.check.outputs.coreGroup }}
       platformGroup: ${{ steps.check.outputs.platformGroup }}
@@ -84,55 +85,53 @@ jobs:
         run: |
           set -euo pipefail
           node .github/scripts/release-inputs.cjs release
-          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
-          test -f ".changelogs/${RELEASE_TAG}.md" \
-            || { echo "缺少静态发布说明" >&2; exit 1; }
-
-  maven:
-    needs: validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
+          ref="refs/tags/$RELEASE_TAG"
+          commit="$(git rev-parse HEAD)"
+          test "$commit" = "$(git rev-parse "$ref^{commit}")"
+          test "$(git cat-file -t "$ref")" = tag
+          test -s ".changelogs/${RELEASE_TAG}.md"
+          tag_object="$(git rev-parse "$ref")"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "tag_object=$tag_object" >> "$GITHUB_OUTPUT"
       - name: 下载各自版本的 Core 与 Platform Maven ZIP
         env:
-          UILIB_GROUP: ${{ needs.validate.outputs.group }}
-          CORE_GROUP: ${{ needs.validate.outputs.coreGroup }}
-          PLATFORM_GROUP: ${{ needs.validate.outputs.platformGroup }}
-          CORE_VERSION: ${{ needs.validate.outputs.coreVersion }}
-          PLATFORM_VERSION: ${{ needs.validate.outputs.platformVersion }}
+          CORE_GROUP: ${{ steps.check.outputs.coreGroup }}
+          PLATFORM_GROUP: ${{ steps.check.outputs.platformGroup }}
+          CORE_VERSION: ${{ steps.check.outputs.coreVersion }}
+          PLATFORM_VERSION: ${{ steps.check.outputs.platformVersion }}
           CORE_REPOSITORY: ${{ inputs.coreRepository }}
           PLATFORM_REPOSITORY: ${{ inputs.platformRepository }}
         run: |
           set -euo pipefail
-          core_repo="${CORE_REPOSITORY:-QuanhuZeYu/Qz-UILib-Core}"
-          platform_repo="${PLATFORM_REPOSITORY:-QuanhuZeYu/Qz-UILib-Platform}"
-          core_group_path="$(printf '%s' "$CORE_GROUP" | tr '.' '/')"
-          platform_group_path="$(printf '%s' "$PLATFORM_GROUP" | tr '.' '/')"
-          mkdir -p uilib-maven
           fetch() {
-            curl -fsSL --retry 3 -o "$4" "https://github.com/$1/releases/download/$2/$3"
+            local repo="$1" version="$2" module="$3"
+            local file="qz-uilib-${module}-${version}-maven.zip"
+            curl -fsSL --retry 3 --connect-timeout 15 --max-time 180 \
+              -o "$file" "https://github.com/$repo/releases/download/$version/$file"
+            unzip -q "$file" -d uilib-maven
           }
-          fetch "$core_repo" "$CORE_VERSION" "qz-uilib-core-${CORE_VERSION}-maven.zip" core.zip \
-            || { echo "缺少 $core_repo 的 ${CORE_VERSION} Maven ZIP" >&2; exit 1; }
-          fetch "$platform_repo" "$PLATFORM_VERSION" "qz-uilib-platform-${PLATFORM_VERSION}-maven.zip" platform.zip \
-            || { echo "缺少 $platform_repo 的 ${PLATFORM_VERSION} Maven ZIP" >&2; exit 1; }
-          unzip -q core.zip -d uilib-maven
-          unzip -q platform.zip -d uilib-maven
-          test -f "uilib-maven/${core_group_path}/core/${CORE_VERSION}/core-${CORE_VERSION}-java8.jar" \
-            || { echo "Core ZIP 根不是标准 Maven group 路径" >&2; exit 1; }
-          test -f "uilib-maven/${platform_group_path}/font-adapter/${PLATFORM_VERSION}/font-adapter-${PLATFORM_VERSION}-java8.jar" \
-            || { echo "Platform ZIP 缺少 Java8 字体适配产物" >&2; exit 1; }
+          fetch "${CORE_REPOSITORY:-QuanhuZeYu/Qz-UILib-Core}" "$CORE_VERSION" core
+          fetch "${PLATFORM_REPOSITORY:-QuanhuZeYu/Qz-UILib-Platform}" "$PLATFORM_VERSION" platform
+          core_path="$(printf '%s' "$CORE_GROUP" | tr '.' '/')"
+          platform_path="$(printf '%s' "$PLATFORM_GROUP" | tr '.' '/')"
+          test -f "uilib-maven/${core_path}/core/${CORE_VERSION}/core-${CORE_VERSION}-java8.jar"
+          test -f "uilib-maven/${platform_path}/font-adapter/${PLATFORM_VERSION}/font-adapter-${PLATFORM_VERSION}-java8.jar"
       - uses: actions/upload-artifact@v4
         with:
           name: uilib-maven
           path: uilib-maven
+          overwrite: true
           if-no-files-found: error
           compression-level: 0
 
   build:
-    needs: [validate, maven]
-    outputs:
-      commit: ${{ steps.revision.outputs.commit }}
+    needs: prepare
+    env:
+      UILIB_GROUP: ${{ needs.prepare.outputs.group }}
+      CORE_GROUP: ${{ needs.prepare.outputs.coreGroup }}
+      PLATFORM_GROUP: ${{ needs.prepare.outputs.platformGroup }}
+      CORE_VERSION: ${{ needs.prepare.outputs.coreVersion }}
+      PLATFORM_VERSION: ${{ needs.prepare.outputs.platformVersion }}
     runs-on: windows-latest
     timeout-minutes: 90
     strategy:
@@ -142,7 +141,7 @@ jobs:
           - host: 1.7.10
             directory: .
             java: '25'
-            tasks: build manualTestJar releaseAssets installManifest minecraftMavenZip
+            tasks: build releaseAssets installManifest minecraftMavenZip
           - host: forge112
             directory: platforms/forge112
             java: '8'
@@ -158,17 +157,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.prepare.outputs.commit }}
           fetch-depth: 0
           persist-credentials: false
-      - name: 记录实际构建的 tag commit
-        id: revision
+      - name: 确认宿主构建使用同一 tag 对象
         shell: bash
+        env:
+          TAG_OBJECT: ${{ needs.prepare.outputs.tag_object }}
         run: |
           set -euo pipefail
-          commit="$(git rev-parse HEAD)"
-          test "$commit" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG")" = "$TAG_OBJECT"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "$TAG_OBJECT^{commit}")"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -198,11 +197,6 @@ jobs:
         working-directory: ${{ matrix.directory }}
         shell: bash
         env:
-          UILIB_GROUP: ${{ needs.validate.outputs.group }}
-          CORE_GROUP: ${{ needs.validate.outputs.coreGroup }}
-          PLATFORM_GROUP: ${{ needs.validate.outputs.platformGroup }}
-          CORE_VERSION: ${{ needs.validate.outputs.coreVersion }}
-          PLATFORM_VERSION: ${{ needs.validate.outputs.platformVersion }}
           GRADLE_TASKS: ${{ matrix.tasks }}
           UILIB_JDK8: ${{ env.JAVA_HOME_8_X64 }}
           # GTNH Nexus 读取缓慢时，legacy 构建使用有限的连接和读取等待。
@@ -225,22 +219,16 @@ jobs:
         working-directory: ${{ matrix.directory }}
         shell: bash
         env:
-          HOST_VERSION: ${{ inputs.tag }}
-          CORE_VERSION: ${{ needs.validate.outputs.coreVersion }}
-          PLATFORM_VERSION: ${{ needs.validate.outputs.platformVersion }}
-          UILIB_GROUP: ${{ needs.validate.outputs.group }}
-          CORE_GROUP: ${{ needs.validate.outputs.coreGroup }}
-          PLATFORM_GROUP: ${{ needs.validate.outputs.platformGroup }}
           RELEASE_HOST: ${{ matrix.host }}
         run: |
           set -euo pipefail
-          test -s "build/release/qz-uilib-minecraft-${HOST_VERSION}-${RELEASE_HOST}.zip"
-          test -s "build/release/qz-uilib-minecraft-${HOST_VERSION}-${RELEASE_HOST}-assets.txt"
+          test -s "build/release/qz-uilib-minecraft-${RELEASE_TAG}-${RELEASE_HOST}.zip"
+          test -s "build/release/qz-uilib-minecraft-${RELEASE_TAG}-${RELEASE_HOST}-assets.txt"
           node <<'NODE'
           const fs = require('node:fs');
           const crypto = require('node:crypto');
           const manifest = JSON.parse(fs.readFileSync('build/install-manifest.json', 'utf8'));
-          if (manifest.schemaVersion !== 1 || manifest.version !== process.env.HOST_VERSION)
+          if (manifest.schemaVersion !== 1 || manifest.version !== process.env.RELEASE_TAG)
             throw new Error('安装清单版本与本次构建不同');
           const coreModules = new Set(['core', 'gallery', 'core-verification']);
           if (!manifest.dependencies?.length || manifest.dependencies.some(dependency =>
@@ -248,17 +236,21 @@ jobs:
             dependency.version !==
               (coreModules.has(dependency.module) ? process.env.CORE_VERSION : process.env.PLATFORM_VERSION)))
             throw new Error('安装依赖未使用显式选择的 Maven 坐标');
-          if (!manifest.files?.length) throw new Error('安装清单为空');
+          if (!manifest.files?.length) {
+            throw new Error('安装清单为空');
+          }
           for (const file of [...manifest.files, ...manifest.dependencies]) {
             const sha256 = crypto.createHash('sha256').update(fs.readFileSync(file.source)).digest('hex');
-            if (sha256 !== file.sha256) throw new Error('安装清单 SHA256 不符：' + file.source);
+            if (sha256 !== file.sha256) {
+              throw new Error('安装清单 SHA256 不符：' + file.source);
+            }
           }
           NODE
-          ls -l build/release
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.host }}
           path: ${{ matrix.directory }}/build/release/*
+          overwrite: true
           if-no-files-found: error
           compression-level: 0
       - name: 上传 Minecraft 开发接口 Maven ZIP
@@ -267,6 +259,7 @@ jobs:
         with:
           name: release-maven
           path: build/release-maven/qz-uilib-minecraft-${{ inputs.tag }}-maven.zip
+          overwrite: true
           if-no-files-found: error
           compression-level: 0
       - name: 上传构建报告与安装清单
@@ -278,78 +271,50 @@ jobs:
             ${{ matrix.directory }}/build/reports/
             ${{ matrix.directory }}/build/test-results/
             ${{ matrix.directory }}/build/install-manifest.json
+          overwrite: true
           if-no-files-found: ignore
 
   publish:
-    needs: [validate, build]
+    needs: [prepare, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.build.outputs.commit }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: 读取本次工作流的静态发布说明
+      - name: 从本次工作流版本读取发布工具与静态说明
         uses: actions/checkout@v4
         with:
           ref: ${{ github.workflow_sha }}
-          path: .release-notes
-          sparse-checkout: .changelogs
+          sparse-checkout: |
+            tools/release.mjs
+            .changelogs/${{ inputs.tag }}.md
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: release-*
           path: dist
           merge-multiple: true
-      # 发布正文使用静态 changelog，按条目记录更新与升级说明；构建证据留在 Actions。
-      - name: 组装发布正文
-        env:
-          PRERELEASE: ${{ needs.validate.outputs.prerelease }}
-          BUILT_SHA: ${{ needs.build.outputs.commit }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$BUILT_SHA"
-          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$BUILT_SHA"
-          changelog=".changelogs/${RELEASE_TAG}.md"
-          test -f "$changelog" || { echo "缺少 $changelog" >&2; exit 1; }
-          test -s "dist/qz-uilib-minecraft-${RELEASE_TAG}-maven.zip"
-          for host in 1.7.10 forge112 forge116 neoforge263; do
-            test -s "dist/qz-uilib-minecraft-${RELEASE_TAG}-${host}.zip"
-            test -s "dist/qz-uilib-minecraft-${RELEASE_TAG}-${host}-assets.txt"
-          done
-          reviewed_changelog=".release-notes/.changelogs/${RELEASE_TAG}.md"
-          test -f "$reviewed_changelog" || { echo "缺少 $reviewed_changelog" >&2; exit 1; }
-          cp "$reviewed_changelog" release-body.md
-          cat release-body.md
-      - name: 创建或更新 Release（精确 404、同名资产 clobber、不删除 Release）
+      - name: 发布全部宿主附件与开发接口
         env:
           GH_TOKEN: ${{ github.token }}
-          PRERELEASE: ${{ needs.validate.outputs.prerelease }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.tag }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          TAG_OBJECT: ${{ needs.prepare.outputs.tag_object }}
         run: |
           set -euo pipefail
-          set +e
-          existing="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --include 2>&1)"
-          status=$?
-          set -e
-          if [ $status -ne 0 ]; then
-            if printf '%s' "$existing" | grep -Eq '^HTTP/[0-9.]+ 404([[:space:]]|$)'; then
-              gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-                --title "$RELEASE_TAG" --notes-file release-body.md
-            else
-              printf '%s\n' "$existing" >&2
-              echo '查询 Release 失败，未按新建处理' >&2
-              exit 1
-            fi
-          fi
-          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=true
-          gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
-          if [ "$PRERELEASE" = 'true' ]; then
-            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false \
-              --title "$RELEASE_TAG" --notes-file release-body.md --prerelease --latest=false
-          else
-            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false \
-              --title "$RELEASE_TAG" --notes-file release-body.md --prerelease=false --latest
-          fi
+          prefix="dist/qz-uilib-minecraft-${VERSION}"
+          test -s "${prefix}-maven.zip"
+          for host in 1.7.10 forge112 forge116 neoforge263; do
+            test -s "${prefix}-${host}.zip"
+            test -s "${prefix}-${host}-assets.txt"
+          done
+          assets=()
+          for file in dist/*; do
+            assets+=(--asset "$file")
+          done
+          node tools/release.mjs --repo "$GITHUB_REPOSITORY" \
+            --tag "$TAG" --version "$VERSION" --title "$TAG" \
+            --changelog ".changelogs/${VERSION}.md" "${assets[@]}" \
+            --commit "$COMMIT" --tag-object "$TAG_OBJECT"
