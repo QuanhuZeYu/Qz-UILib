@@ -165,14 +165,15 @@ jobs:
           platform_group_path="$(printf '%s' "$PLATFORM_GROUP" | tr '.' '/')"
           mkdir -p uilib-maven
           fetch() {
-            curl -fsSL --retry 3 -o "$4" "https://github.com/$1/releases/download/$2/$3"
+            curl -fsSL --retry 3 --connect-timeout 15 --max-time 180 -o "$4" "https://github.com/$1/releases/download/$2/$3"
           }
           fetch "$core_repo" "$CORE_VERSION" "qz-uilib-core-${CORE_VERSION}-maven.zip" core.zip \
             || { echo "缺少 $core_repo 的 ${CORE_VERSION} Maven ZIP" >&2; exit 1; }
           fetch "$platform_repo" "$PLATFORM_VERSION" "qz-uilib-platform-${PLATFORM_VERSION}-maven.zip" platform.zip \
             || { echo "缺少 $platform_repo 的 ${PLATFORM_VERSION} Maven ZIP" >&2; exit 1; }
-          unzip -q core.zip -d uilib-maven
-          unzip -q platform.zip -d uilib-maven
+          # Windows runner 不提供 unzip，和 Platform 一样用 Python 标准库解包。
+          python -m zipfile -e core.zip uilib-maven
+          python -m zipfile -e platform.zip uilib-maven
           test -f "uilib-maven/${core_group_path}/core/${CORE_VERSION}/core-${CORE_VERSION}-java8.jar" \
             || { echo "Core ZIP 根不是标准 Maven group 路径" >&2; exit 1; }
           test -f "uilib-maven/${platform_group_path}/font-adapter/${PLATFORM_VERSION}/font-adapter-${PLATFORM_VERSION}-java8.jar" \
