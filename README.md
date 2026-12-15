@@ -1,39 +1,53 @@
 # Qz-UILib Minecraft
 
-为 Minecraft 提供 UILib 页面、文字渲染和输入接入。下表对应 [5.0.0-beta5](https://github.com/QuanhuZeYu/Qz-UILib/releases/tag/5.0.0-beta5)。
+为 Minecraft 模组提供界面、文字渲染和键鼠输入。多个 Qz 模组可以共用一套 UILib。**安装时选完整 ZIP，不要只下载主模组 JAR。**
 
 ## 安装
 
-**GTNH 玩家**请按[整合包版本选择 UILib 和 Compat](https://github.com/QuanhuZeYu/Qz-GTNH#uilib-怎么搭配)。GTNH 2.9.0 正式版配套 UILib `5.0.0-beta5` 和 [Compat 1.0.0-beta3](https://github.com/QuanhuZeYu/Qz-UILib-Compat/releases/tag/1.0.0-beta3)。
+以下下载对应 [5.0.0-beta5](https://github.com/QuanhuZeYu/Qz-UILib/releases/tag/5.0.0-beta5)。按游戏版本和加载器选一行：
 
-其他环境按游戏版本下载一份 ZIP，移除旧版 UILib 组件，解压并将其中全部 JAR 一起放入实例的 `mods`。
-
-| Minecraft / 加载器 | 安装包 | 随包运行组件 |
+| 游戏环境 | 完整安装包 | 包含的运行组件 |
 | --- | --- | --- |
-| 1.7.10 / Forge | [1.7.10.zip](https://github.com/QuanhuZeYu/Qz-UILib/releases/download/5.0.0-beta5/qz-uilib-minecraft-5.0.0-beta5-1.7.10.zip) | 主 Mod、Core、字体适配；GL 已合并 |
-| 1.12.2 / Forge | [forge112.zip](https://github.com/QuanhuZeYu/Qz-UILib/releases/download/5.0.0-beta5/qz-uilib-minecraft-5.0.0-beta5-forge112.zip) | 主 Mod、Core、字体与 GL 适配 |
-| 1.16.5 / Forge | [forge116.zip](https://github.com/QuanhuZeYu/Qz-UILib/releases/download/5.0.0-beta5/qz-uilib-minecraft-5.0.0-beta5-forge116.zip) | 主 Mod、Core、字体与 GL 适配 |
-| 26.3 / NeoForge | [neoforge263.zip](https://github.com/QuanhuZeYu/Qz-UILib/releases/download/5.0.0-beta5/qz-uilib-minecraft-5.0.0-beta5-neoforge263.zip) | 主 Mod，内置 Core、字体与 GL |
+| Forge 1.7.10 | [下载 1.7.10.zip](https://github.com/QuanhuZeYu/Qz-UILib/releases/download/5.0.0-beta5/qz-uilib-minecraft-5.0.0-beta5-1.7.10.zip) | 主模组、Core、字体适配器；已内置 GL |
+| Forge 1.12.2 | [下载 forge112.zip](https://github.com/QuanhuZeYu/Qz-UILib/releases/download/5.0.0-beta5/qz-uilib-minecraft-5.0.0-beta5-forge112.zip) | 主模组、Core、字体和 GL 适配器 |
+| Forge 1.16.5 | [下载 forge116.zip](https://github.com/QuanhuZeYu/Qz-UILib/releases/download/5.0.0-beta5/qz-uilib-minecraft-5.0.0-beta5-forge116.zip) | 主模组、Core、字体和 GL 适配器 |
+| NeoForge 26.3 | [下载 neoforge263.zip](https://github.com/QuanhuZeYu/Qz-UILib/releases/download/5.0.0-beta5/qz-uilib-minecraft-5.0.0-beta5-neoforge263.zip) | 主模组已内置 Core、字体和 GL |
 
-- Forge 1.7.10 另需 [UniMixins 0.3.1](https://github.com/LegacyModdingMC/UniMixins/releases/tag/0.3.1) 的 `+unimixins-all-1.7.10-0.3.1.jar`。
-- `manual` 为可选测试广场附加包，安装后通过 `/qzcore` 打开；媒体功能另装同宿主的 `media` 包。
+1. 关掉游戏。升级时先移出旧的 UILib 主模组、Core 和适配器，保留其他模组及配置。
+2. 解压所选 ZIP，把里面的 **全部 JAR** 一起放入当前实例的 `mods`。
+3. **Forge 1.7.10** 还需要 [UniMixins 0.3.1](https://github.com/LegacyModdingMC/UniMixins/releases/tag/0.3.1) 的 `+unimixins-all-1.7.10-0.3.1.jar`，整合包已带时只保留一份。
+
+### 使用 GTNH
+
+**GTNH 2.9.0 正式版**：安装上表的 Forge 1.7.10 完整包，再装 [Compat 1.0.0-beta3](https://github.com/QuanhuZeYu/Qz-UILib-Compat/releases/download/1.0.0-beta3/qz_uilib_compat-1.0.0-beta3.jar)。使用 RC 版或整套 Qz 模组包时，请按[GTNH 版本搭配表](https://github.com/QuanhuZeYu/Qz-GTNH#uilib-怎么搭配)选择，避免混装。
+
+**下一版搭配**：建筑师首个 Beta 需要 [UILib 5.0.0-beta6](.changelogs/5.0.0-beta6.md)。在 GTNH 中请等 [Compat 1.0.0-beta4](https://github.com/QuanhuZeYu/Qz-UILib-Compat/releases) 一同发布后再升级，不能用表中的 beta5 替代。
+
+### 需要额外下载什么？
+
+- 普通使用无需示例包。需要音视频的模组另装同游戏版本的 `media` 附件。
+- 想预览控件？从[发行页](https://github.com/QuanhuZeYu/Qz-UILib/releases) 找到同版本的 `manual` 附件，进游戏后输入 `/qzcore`。体验媒体页还要安装 `media`。
+- `sources` 和 Maven ZIP 供开发使用，不放进 `mods`。
 
 ## 开发接入
 
-同版本发行页的 Maven ZIP 提供 Forge 1.7.10 宿主开发接口：`asia.quanhuzeyu.uilib:minecraft-host:5.0.0-beta5:development-java8`。
+Forge 1.7.10 的 [Maven ZIP](https://github.com/QuanhuZeYu/Qz-UILib/releases/download/5.0.0-beta5/qz-uilib-minecraft-5.0.0-beta5-maven.zip) 提供开发接口 `asia.quanhuzeyu.uilib:minecraft-host:5.0.0-beta5:development-java8`。页面和控件示例见 [Core](https://github.com/QuanhuZeYu/Qz-UILib-Core)，桌面运行见 [Platform](https://github.com/QuanhuZeYu/Qz-UILib-Platform)。
 
-开发分支锁定的上游版本见 [gradle.properties](gradle.properties)。已有对应 Maven 目录时直接传 `-PuilibRepository=<URI>`；独立检出时按锁定提交准备依赖，再将下方 `<URI>` 换成输出的 `QZ_BASELINE_REPOSITORY`：
+<details>
+<summary>从源码构建各游戏版本</summary>
+
+开发分支的上游版本见 [gradle.properties](gradle.properties)。已有对应的本地 Maven 仓库时，直接把下方 `<URI>` 换成仓库地址。独立检出时可先运行第一条命令，用它输出的 `QZ_BASELINE_REPOSITORY` 作为 `<URI>`。
 
 ```text
 node tools/uilib-baseline.mjs --repository build/ci/baseline
 ./gradlew build -PuilibRepository=<URI>
 ```
 
-根工程构建 Forge 1.7.10。其他宿主分别使用 [Forge 1.12.2](platforms/forge112)、[Forge 1.16.5](platforms/forge116)、[NeoForge 26.3](platforms/neoforge263) 目录内的 Wrapper 和同一组上游依赖。
+根工程构建 Forge 1.7.10。其他版本进入 [Forge 1.12.2](platforms/forge112)、[Forge 1.16.5](platforms/forge116) 或 [NeoForge 26.3](platforms/neoforge263)，使用各自的 Gradle Wrapper 和同一组上游依赖。
 
-只复查旧字体配置迁移时，运行 `./gradlew legacyFontConfigurationScenario fontConfigurationFilesScenario -PuilibRepository=<URI>`。根工程的 `deviceCheck` 另行运行窗口、GPU 和媒体场景。
+[宿主规格](specs/host/2026-10-18-uilib-minecraft-hosts-spec.md) · [安装包](gradle/release-assets.gradle) · [开发接口](gradle/compat-interface.gradle.kts)
 
-[宿主规格](specs/host/2026-10-18-uilib-minecraft-hosts-spec.md) · [源码装配](gradle/minecraft.gradle.kts) · [安装包](gradle/release-assets.gradle) · [宿主开发接口](gradle/compat-interface.gradle.kts)
+</details>
 
 ## 许可
 
