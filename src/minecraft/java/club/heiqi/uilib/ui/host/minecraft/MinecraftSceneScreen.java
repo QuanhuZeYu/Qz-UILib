@@ -388,7 +388,9 @@ public class MinecraftSceneScreen extends GuiScreen {
         private void routePointer(ScenePointerEvent event) {
             pendingHigh = 0;
             // 开屏/失焦期间只递交旧段 UP，完整释放确认仍在同一历史耗尽后。
-            if (!pointerSuspended || event.kind == ScenePointerEvent.Kind.UP) opened.pointer(event);
+            if (!pointerSuspended || event.kind == ScenePointerEvent.Kind.UP) {
+                opened.pointer(event.withModifiers(primary(), leftShift || rightShift, leftAlt || rightAlt, extra()));
+            }
         }
 
         /** 失焦取消手势；重获焦点后等待历史耗尽与物理全释放，再接受新按压。 */
