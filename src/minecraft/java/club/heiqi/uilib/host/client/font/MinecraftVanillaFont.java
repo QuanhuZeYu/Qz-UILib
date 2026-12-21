@@ -26,10 +26,6 @@ import club.heiqi.uilib.ui.scene.text.RasterSampling;
 public final class MinecraftVanillaFont {
     private static final Map<FontRendererAccess, SettingsEntry> SETTINGS =
             new WeakHashMap<FontRendererAccess, SettingsEntry>();
-    // 小字号轮廓从 32px 采样以保留顶部细节，布局 em/advance/基线由 Settings 决定。
-    // 依据：微软雅黑“世界/取消”在 em11、GUI 密度 2 时，24px 首墨迹行较 32px 晚一物理像素。
-    private static final RasterPolicy RASTER =
-            new RasterPolicy(32, 48, 64, 96, 128, 192, 256, 384, 512);
     private static VanillaTextService text;
     private static LwjglFontContextCapture capture;
     private static OptionalFontHostBridge bridge;
@@ -42,7 +38,10 @@ public final class MinecraftVanillaFont {
     public static void install() {
         if (installed) throw new IllegalStateException("原版字体入口重复安装");
         text = new VanillaTextService(() -> MinecraftFontServices.shared().fonts());
-        samplingFacts = new WorldFontSampling(RASTER, 4096);
+        // 早期加载画面也会调用 active()，只在 FML 完成依赖装配后初始化采样策略。
+        // 小字号从 32px 采样以保留轮廓顶部细节，布局和基线仍由 Settings 决定。
+        RasterPolicy raster = new RasterPolicy(32, 48, 64, 96, 128, 192, 256, 384, 512);
+        samplingFacts = new WorldFontSampling(raster, 4096);
         ownerThread = Thread.currentThread();
         installed = true;
     }

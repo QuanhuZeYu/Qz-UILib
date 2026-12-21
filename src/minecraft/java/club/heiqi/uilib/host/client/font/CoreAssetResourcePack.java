@@ -11,13 +11,14 @@ import net.minecraft.client.resources.IResourcePack;
 import net.minecraft.client.resources.data.IMetadataSection;
 import net.minecraft.client.resources.data.IMetadataSerializer;
 import net.minecraft.util.ResourceLocation;
-import club.heiqi.uilib.ui.scene.text.font.FontTextService;
 
 /** Core 资产由独立成品持有；MC 将它注册为默认资源包，用户资源包仍按宿主顺序覆盖。
  * 显式登记补齐普通 classpath Jar 的资源包身份，资源读取错误按来源问题报告。
  * 每次读取走资源管理器的本次重载，字体来源仍由既有代际持有字节快照。 */
 public final class CoreAssetResourcePack implements IResourcePack {
-    private final ClassLoader loader = FontTextService.class.getClassLoader();
+    // BetterLoadingScreen 会在 FML 将 Core 加入类路径前刷新资源。此时只登记资源包，
+    // 每次读取都让同一个游戏加载器查找现有资源，避免提前解析 Core 类并缓存缺失结果。
+    private final ClassLoader loader = CoreAssetResourcePack.class.getClassLoader();
 
     public static void install(List<IResourcePack> defaults) {
         for (IResourcePack pack : defaults) if (pack instanceof CoreAssetResourcePack) return;
