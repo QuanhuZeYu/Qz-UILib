@@ -19,7 +19,9 @@
 
 ### 使用 GTNH
 
-**GTNH 2.9.0 正式版**：安装上表的 Forge 1.7.10 完整包，再装 [Compat 1.0.0-beta4](https://github.com/QuanhuZeYu/Qz-UILib-Compat/releases/download/1.0.0-beta4/qz_uilib_compat-1.0.0-beta4.jar)。使用 RC 版或整套 Qz 模组包时，请按[GTNH 版本搭配表](https://github.com/QuanhuZeYu/Qz-GTNH#uilib-怎么搭配)选择，避免混装。
+GTNH 2.9.0 至 2.9.3 共用同一套 Forge 1.7.10 宿主和 Compat。切换整合包小版本时，保留这套文件即可。
+
+**2.9.0 已发布组合**使用上表的 Forge 1.7.10 完整包和 [Compat 1.0.0-beta4](https://github.com/QuanhuZeYu/Qz-UILib-Compat/releases/download/1.0.0-beta4/qz_uilib_compat-1.0.0-beta4.jar)。其他已发布组合见 [GTNH 版本搭配表](https://github.com/QuanhuZeYu/Qz-GTNH#uilib-怎么搭配)。
 
 **建筑师 0.1.0-beta3** 使用上述组合。升级内容见 [UILib 5.0.0-beta7](.changelogs/5.0.0-beta7.md) 和 [Compat 1.0.0-beta4](https://github.com/QuanhuZeYu/Qz-UILib-Compat/releases/tag/1.0.0-beta4)。
 

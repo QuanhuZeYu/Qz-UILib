@@ -33,9 +33,12 @@
  *
  * For more details, see https://docs.gradle.org/8.0.1/userguide/java_library_plugin.html#sec:java_library_configurations_graph
  */
+// 仅选择开发依赖。各版 GTNH 共用同一宿主，渲染和输入差异由 Compat 在运行时识别。
+def targetGtnhVersion = providers.gradleProperty("gtnhVersion").get()
+
 dependencies {
     elytraModpackVersion {
-        setGtnhVersion("2.9.0")
+        setGtnhVersion(targetGtnhVersion)
     }
 
     devOnlyNonPublishable(project.elytraModpackVersion.gtnhdev("GT5-Unofficial"))
