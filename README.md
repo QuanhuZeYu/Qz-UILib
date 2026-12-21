@@ -19,7 +19,7 @@
 
 ### 使用 GTNH
 
-GTNH 2.9.0 至 2.9.3 共用同一套 Forge 1.7.10 宿主和 Compat。切换整合包小版本时，保留这套文件即可。
+当前源码在 GTNH 2.6.0 至 2.9.3 的正式版和 [Qz-GTNH](https://github.com/QuanhuZeYu/Qz-GTNH) 列出的预览版上共用同一套 Forge 1.7.10 宿主和 Compat。安装通用包时保留整合包自带的 UniMixins。
 
 **2.9.0 已发布组合**使用上表的 Forge 1.7.10 完整包和 [Compat 1.0.0-beta4](https://github.com/QuanhuZeYu/Qz-UILib-Compat/releases/download/1.0.0-beta4/qz_uilib_compat-1.0.0-beta4.jar)。其他已发布组合见 [GTNH 版本搭配表](https://github.com/QuanhuZeYu/Qz-GTNH#uilib-怎么搭配)。
 
