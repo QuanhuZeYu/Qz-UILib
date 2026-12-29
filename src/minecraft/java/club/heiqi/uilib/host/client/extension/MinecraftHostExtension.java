@@ -9,6 +9,11 @@ import club.heiqi.uilib.ui.host.minecraft.SceneNativeTextInput;
 
 /** 可选宿主只提供外部事实；布局、字体与GPU资源仍由UILib拥有。返回null表示该能力缺席。 */
 public interface MinecraftHostExtension {
+    /** 当游戏虚拟化 LWJGL3 的 GL 调用时，提供与当前后端配套的绑定。 */
+    default GlApi lwjgl3Binding(ClassLoader loader) {
+        return null;
+    }
+
     /** 配置持有者预先准备不可变显示码点映射，变化时发布不同稳定实例供热路径消费。 */
     default java.util.function.IntUnaryOperator textMapping() { return null; }
     /** 客户端资源 owner 在捕获新字体代前通知扩展，失败沿原异常通道报告。 */

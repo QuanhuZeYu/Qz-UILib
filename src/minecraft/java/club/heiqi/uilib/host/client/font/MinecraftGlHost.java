@@ -1,5 +1,7 @@
 package club.heiqi.uilib.host.client.font;
 
+import club.heiqi.uilib.host.client.extension.MinecraftHostExtension;
+import club.heiqi.uilib.host.client.extension.MinecraftHostExtensions;
 import club.heiqi.uilib.host.client.gl.GlApi;
 
 /** 在 MC 最外层按当前窗口宿主选择共享 GlApi binding。 */
@@ -9,6 +11,14 @@ final class MinecraftGlHost {
     static GlApi create() {
         ClassLoader loader = MinecraftGlHost.class.getClassLoader();
         boolean lwjgl3 = loader.getResource("org/lwjgl/opengl/GL.class") != null;
+        if (lwjgl3) {
+            for (MinecraftHostExtension extension : MinecraftHostExtensions.services()) {
+                GlApi binding = extension.lwjgl3Binding(loader);
+                if (binding != null) {
+                    return binding;
+                }
+            }
+        }
         String implementation =
                 "club.heiqi.uilib.host.client.gl." + (lwjgl3 ? "Lwjgl3GlApi" : "Lwjgl2GlApi");
         // LWJGL3 binding 由 Compat 连同宿主转换标记装配，缺失时指出配套组件。
